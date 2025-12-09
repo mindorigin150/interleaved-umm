@@ -1,0 +1,9 @@
+
+
+
+[project]
+name = "action_state"
+version = "0.1.0"
+
+[tool.setuptools.packages.find]
+where = ["src"]
