@@ -54,9 +54,9 @@ class Task1Generator:
         self.image_prefix = image_prefix
         self.cat_name = self.loader.category.replace('_', ' ')
         # 定义旋转步长配置，与 create_entry 保持一致
-        self.ROTATION_STEPS = [15, 10] 
+        self.ROTATION_STEPS = [30, 15] 
         # 定义允许的最大误差（度）：如果模拟角度和真实图片角度相差超过此值，则认为该样本无效
-        self.MAX_COT_ERROR = 10.0 
+        self.MAX_COT_ERROR = 10.0
 
     def verify(self, start_R, start_T, target_R, target_T, distractor_infos, 
                min_angle, max_angle, min_interval, mean_center, basis):
@@ -190,19 +190,17 @@ class Task1Generator:
         
         angle_deg, direction_str = format_angle_direction(target_yaw)
         
-        # 1. 构建选项列表 (保持不变)
+        # 1. 构建选项列表
         options = [{
             "path": format_image_path(target_info['path'], self.loader.root_path, self.image_prefix),
             "angle": target_yaw,
-            "is_correct": True,
-            "label_key": "correct" # 临时标记
+            "is_correct": True
         }]
         for d_idx, d_yaw, d_info in zip(distractor_indices, distractor_yaws, distractor_infos):
             options.append({
                 "path": format_image_path(d_info['path'], self.loader.root_path, self.image_prefix),
                 "angle": d_yaw,
-                "is_correct": False,
-                "label_key": "distractor"
+                "is_correct": False
             })
         
         random.shuffle(options)
@@ -269,11 +267,30 @@ class Task1Generator:
             }
             oracle_chain.append(chain_item)
         # ------------------------------------------------------------------
-        # 4. 生成 Question Text (保持不变)
+        # 4. 生成 Prompt
         # ------------------------------------------------------------------
-        # ... (这里保留你原来的 template_id 随机选择逻辑) ...
-        # 假设 question 变量已经生成好了
-        
+        template_id = random.choice([1, 2])
+        if template_id == 1:
+            question = f"""The {self.cat_name} in the image <image_start>[image_1]<image_end> remains **static**. Imagine a camera rotating around this {self.cat_name}. The direction of rotation is defined from a **top-down bird's-eye view**.
+
+Please identify the view of the {self.cat_name} after the camera rotates {angle_deg} degrees {direction_str} based on this top-down perspective, and select the correct answer.
+
+A. <image_start>[image_A]<image_end>
+B. <image_start>[image_B]<image_end>
+C. <image_start>[image_C]<image_end>
+D. <image_start>[image_D]<image_end>"""
+        else:
+            question = f"""Given the initial view of a **static** {self.cat_name}: <image_start>[image_1]<image_end>.
+
+Imagine looking at the setup from a bird's-eye view (from directly above) to determine the direction. Now, move the camera {angle_deg} degrees {direction_str} around the {self.cat_name}.
+
+Which of the following images shows what the {self.cat_name} looks like from this new position?
+
+A. <image_start>[image_A]<image_end>
+B. <image_start>[image_B]<image_end>
+C. <image_start>[image_C]<image_end>
+D. <image_start>[image_D]<image_end>"""
+
         # ------------------------------------------------------------------
         # 5. 返回结构化数据 (不再包含 cot_trace 字符串)
         # ------------------------------------------------------------------
