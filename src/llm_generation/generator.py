@@ -10,17 +10,20 @@ from tenacity import (
     retry_if_exception_type,
     before_sleep_log
 )
-from .prompts import TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT
 from src.utils.image_utils import parse_multimodal_text 
 
 # 设置 logging 以便观察重试情况
 logger = logging.getLogger(__name__)
 
 class CoTGenerator:
-    def __init__(self, client, image_root, model_name="gpt-4o"):
+    def __init__(self, client, image_root, system_prompt, step_generation_prompt, final_verification_prompt, model_name="gpt-4o"):
         self.client = client
         self.image_root = image_root
         self.model_name = model_name
+        
+        self.system_prompt = system_prompt
+        self.step_generation_prmopt = step_generation_prompt
+        self.final_verification_prompt = final_verification_prompt
 
     def _get_content(self, text, img_map):
         def repl(match):
@@ -53,7 +56,7 @@ class CoTGenerator:
         chain = meta['chain']
         
         # 1. 初始化
-        history_messages = [{"role": "system", "content": TASK1_SYSTEM_PROMPT}]
+        history_messages = [{"role": "system", "content": self.system_prompt}]
         user_q = self._get_content(entry['question'], img_map)
         history_messages.append({"role": "user", "content": user_q})
         
@@ -70,7 +73,7 @@ class CoTGenerator:
             # --- A. 构造 Context ---
             current_turn_messages = copy.deepcopy(history_messages)
             
-            cheat_prompt = TASK1_STEP_GENERATION_PROMPT.format(
+            cheat_prompt = self.step_generation_prmopt.format(
                 total_degrees=meta['angle_degrees'],
                 direction=meta['direction'],
                 current_angle_so_far=current_angle_so_far,
@@ -107,7 +110,7 @@ class CoTGenerator:
         final_key = chain[-1]['result_image_key']
         
         current_turn_messages = copy.deepcopy(history_messages)
-        final_prompt = TASK1_FINAL_VERIFICATION_PROMPT.format(
+        final_prompt = self.final_verification_prompt.format(
             total_angle=meta['angle_degrees'],
             final_image_key=img_map[final_key],
             correct_label=meta['correct_label']
