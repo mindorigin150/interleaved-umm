@@ -19,7 +19,7 @@ CODE_PATH="$SRC_DIR/action_state/gen_task1.py"
 
 
 # running configs
-IMAGE_PREFIX="data/raw_images"
+IMAGE_PREFIX="data/raw_images_v2"
 # empty string represents all categories
 CATEGORY=""
 NUM_SAMPLES=3
