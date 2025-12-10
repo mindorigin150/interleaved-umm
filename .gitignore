@@ -4,3 +4,4 @@ data/raw_images/
 *_test/
 data/
 debug/
+.env
