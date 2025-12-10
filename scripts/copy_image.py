@@ -38,16 +38,12 @@ def is_image_valid(file_path):
         return False
 
     # 2. 深度检查：使用 PIL 验证 (如果安装了的话)
-    if PIL_AVAILABLE:
-        try:
-            with Image.open(file_path) as img:
-                img.verify()  # 验证文件完整性，不会加载整个图像，速度较快
-            return True
-        except (IOError, SyntaxError, UnidentifiedImageError):
-            return False
-    
-    return True
-
+    try:
+        with Image.open(file_path) as img:
+            img.verify()  # 验证文件完整性，不会加载整个图像，速度较快
+        return True
+    except (IOError, SyntaxError, UnidentifiedImageError):
+        return False
 
 def collect_image_paths_and_refs(question_root):
     """
