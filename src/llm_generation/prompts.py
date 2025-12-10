@@ -14,7 +14,7 @@ Your goal is to simulate a continuous mental rotation process.
 # 2. 将 GT Action 伪装成 "Intuition" (直觉) 或 "Decision" (决策)。
 # 3. 强制模型先描述 Current View。
 
-STEP_GENERATION_PROMPT = """
+TASK1_STEP_GENERATION_PROMPT = """
 **Internal Context (Hidden Guidance):**
 - **Global Goal:** Reach {total_degrees} degrees {direction}.
 - **Current Position:** I am currently at {current_angle_so_far} degrees.
@@ -36,7 +36,7 @@ Write the content of **<think>** block that leads to this decision and outcome, 
 """
 
 # Final Verification 保持逻辑，强调基于最后一张图
-FINAL_VERIFICATION_PROMPT = """
+TASK1_FINAL_VERIFICATION_PROMPT = """
 **Context:**
 I have completed the sequence and reached the final angle of {total_angle} degrees.
 The resulting view is: **<image_start>[{final_image_key}]<image_end>**.

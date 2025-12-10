@@ -10,7 +10,7 @@ from tenacity import (
     retry_if_exception_type,
     before_sleep_log
 )
-from .prompts import TASK1_SYSTEM_PROMPT, STEP_GENERATION_PROMPT, FINAL_VERIFICATION_PROMPT
+from .prompts import TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT
 from src.utils.image_utils import parse_multimodal_text 
 
 # 设置 logging 以便观察重试情况
@@ -70,7 +70,7 @@ class CoTGenerator:
             # --- A. 构造 Context ---
             current_turn_messages = copy.deepcopy(history_messages)
             
-            cheat_prompt = STEP_GENERATION_PROMPT.format(
+            cheat_prompt = TASK1_STEP_GENERATION_PROMPT.format(
                 total_degrees=meta['angle_degrees'],
                 direction=meta['direction'],
                 current_angle_so_far=current_angle_so_far,
@@ -107,7 +107,7 @@ class CoTGenerator:
         final_key = chain[-1]['result_image_key']
         
         current_turn_messages = copy.deepcopy(history_messages)
-        final_prompt = FINAL_VERIFICATION_PROMPT.format(
+        final_prompt = TASK1_FINAL_VERIFICATION_PROMPT.format(
             total_angle=meta['angle_degrees'],
             final_image_key=img_map[final_key],
             correct_label=meta['correct_label']
