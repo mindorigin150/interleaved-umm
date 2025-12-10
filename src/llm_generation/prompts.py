@@ -22,7 +22,7 @@ STEP_GENERATION_PROMPT = """
 - **Expected Outcome:** This move will result in: **<image_start>[{next_image_key}]<image_end>**.
 
 **Your Task:**
-Write the **<think>** block that leads to this decision and outcome.
+Write the content of **<think>** block that leads to this decision and outcome, but do not write <think> tag.
 
 **Narrative Structure (Follow this flow):**
 1.  **Analyze the Current View:** Start by describing what you see *right now* (in the previous image). How is the object oriented? (e.g., "Currently, the handle is facing me...")
@@ -42,7 +42,7 @@ I have completed the sequence and reached the final angle of {total_angle} degre
 The resulting view is: **<image_start>[{final_image_key}]<image_end>**.
 
 **Your Task:**
-Write the final **<think>** block.
+Write the final content of **<think>** block, but do not write <think> tag.
 1.  **Analyze the Final Result:** "Okay, looking at this final generated image..."
 2.  **Verify against Options:** Compare this result with Options A, B, C, D.
 3.  **Conclude:** "The correct answer is \boxed{{Answer}}."
