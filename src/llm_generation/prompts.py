@@ -1,64 +1,49 @@
 # src/llm_generation/prompts.py
 
-TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual perception, specializing in mental rotation tasks.
+TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning.
+Your goal is to simulate a continuous mental rotation process.
 
-Your goal is to simulate a camera moving around a static object and predict the changing visual perspective step-by-step. 
-You must present your analysis as a coherent, continuous "inner monologue". 
-Do not sound like a robot executing commands; instead, sound like a human visually imagining the scene.
-
-Key Principles:
-1. **Visual Grounding:** Always reference specific visual features of the object (e.g., "the handle," "the slanted edge," "the texture") to justify your reasoning.
-2. **Relative Motion:** Explicitly reason about how the camera's movement affects the object's position in the frame (e.g., "Camera moves clockwise -> Object appears to turn counter-clockwise").
-3. **No Spoilers:** Do not reveal that you are provided with the target images to guide you. Write as if you are predicting them yourself.
+**Core Mindset:**
+- You are an active observer. You don't just "know" the next step; you **decide** it based on what you see.
+- **Always analyze before acting.** Look at the current view, assess the orientation, and *then* determine how much to rotate.
+- Use a natural, first-person inner monologue (e.g., "I need to see the side...", "Let's rotate a bit more...").
 """
 
+# 关键修改：
+# 1. 移除了 "Intended Move" 这种强指令。
+# 2. 将 GT Action 伪装成 "Intuition" (直觉) 或 "Decision" (决策)。
+# 3. 强制模型先描述 Current View。
 
-# Round 1 & Intermediate Rounds: 解释动作 -> 产生图片
-# 输入：当前状态描述，即将执行的动作
-# 目标：解释为什么这个动作会导致下一张图的样子
 STEP_GENERATION_PROMPT = """
-**Context & Goal:**
-We are tracking a static object while the camera rotates around it.
-- **Current View:** The camera is currently at the position shown in the previous image.
-- **Action:** The camera will now rotate **{degrees} degrees {direction}** (defined from a top-down bird's-eye view).
-
-**Target Visualization (For your reference only):**
-The result of this movement is provided to you here: **<image_start>[{next_image_key}]<image_end>**.
-(Note: Do not explicitly mention "I was given this image". Instead, treat it as the mental image you just formed.)
+**Internal Context (Hidden Guidance):**
+- **Global Goal:** Reach {total_degrees} degrees {direction}.
+- **Current Position:** I am currently at {current_angle_so_far} degrees.
+- **My Decision (Ground Truth):** I have decided that the next logical step is to rotate **{step_degrees} degrees {step_direction}**.
+- **Expected Outcome:** This move will result in: **<image_start>[{next_image_key}]<image_end>**.
 
 **Your Task:**
-Write a reasoning step that explains how the view transforms from the Current View to the Target Visualization.
+Write the **<think>** block that leads to this decision and outcome.
 
-**Guidelines for your "Inner Monologue":**
-1. **Analyze the Move:** Start by interpreting the camera movement. (e.g., "Moving the camera clockwise means we will start seeing the left side of the object...")
-2. **Track Features:** Pick 1-2 distinct features visible in the Current View (e.g., a handle, a logo, a corner). Describe how their position changes. (e.g., "The handle on the right should rotate towards the center...")
-3. **Predict Occlusion:** Mention what new parts might come into view or what parts will be hidden.
-4. **Conclude:** Smoothly transition to the realization of the new view. (e.g., "This rotation brings us to a perspective where...")
+**Narrative Structure (Follow this flow):**
+1.  **Analyze the Current View:** Start by describing what you see *right now* (in the previous image). How is the object oriented? (e.g., "Currently, the handle is facing me...")
+2.  **Formulate the Plan:** Based on the current view and the global goal, **derive** the decision to rotate {step_degrees} degrees. (e.g., "To get to the side view, I need to rotate significantly. Let's try 30 degrees...")
+3.  **Simulate the Change:** Vividly describe how the features will shift *during* this specific rotation.
+4.  **Confirm:** Conclude that this action brings you to the expected outcome.
 
-**Output Format:**
-Provide your response as a natural paragraph.
+**Constraint:**
+- **Do NOT** start by saying "I will rotate...". Start by analyzing the current state.
+- **Do NOT** reveal that the decision was provided to you. Make it sound like *your* idea.
 """
 
-# Final Round: 验证最终图片 -> 选择选项
-# 输入：最后生成的推理图
-# 目标：选出正确选项
+# Final Verification 保持逻辑，强调基于最后一张图
 FINAL_VERIFICATION_PROMPT = """
-**Verification Phase:**
-We have completed the simulated rotation of {total_angle} degrees {direction}.
-Based on our step-by-step reasoning, we have generated the final view: **<image_start>[{final_image_key}]<image_end>**.
+**Context:**
+I have completed the sequence and reached the final angle of {total_angle} degrees.
+The resulting view is: **<image_start>[{final_image_key}]<image_end>**.
 
 **Your Task:**
-Now, look at the four options provided in the original question:
-A. <image_start>[image_A]<image_end>
-B. <image_start>[image_B]<image_end>
-C. <image_start>[image_C]<image_end>
-D. <image_start>[image_D]<image_end>
-
-**Reasoning Instructions:**
-1. **Compare:** Visually compare our generated final view with the options. Look for subtle details (orientation, lighting, specific features).
-2. **Eliminate:** Briefly explain why the incorrect options don't match our generated view (e.g., "Option A shows the wrong side," "Option B is rotated too far").
-3. **Confirm:** State which option matches our derived result perfectly.
-
-**Conclusion:**
-End your response with the final answer in the format: "The correct answer is \boxed{Answer}."
+Write the final **<think>** block.
+1.  **Analyze the Final Result:** "Okay, looking at this final generated image..."
+2.  **Verify against Options:** Compare this result with Options A, B, C, D.
+3.  **Conclude:** "The correct answer is \boxed{{Answer}}."
 """
