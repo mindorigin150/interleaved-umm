@@ -4,11 +4,6 @@ import argparse
 import json
 import os
 import sys
-from llm_generation.prompts import (
-    TASK1_SYSTEM_PROMPT,
-    TASK1_STEP_GENERATION_PROMPT,
-    TASK1_FINAL_VERIFICATION_PROMPT,
-)
 from dotenv import load_dotenv
 
 # 加载环境变量
@@ -39,8 +34,6 @@ def main():
     # 允许命令行覆盖环境变量
     parser.add_argument("--api_key", type=str, default=os.getenv("API_KEY")) 
     parser.add_argument("--base_url", type=str, default=os.getenv("BASE_URL"))
-    # 选择 task
-    parser.add_argument("--task", type=int, default=1)
     args = parser.parse_args()
 
     # 检查 URL 格式
@@ -63,22 +56,10 @@ def main():
         api_type="openai"
     )
     
-    # 根据 task 选择 prompt
-    if args.task == 1:
-        system_prompt = TASK1_SYSTEM_PROMPT
-        step_generation_prompt = TASK1_STEP_GENERATION_PROMPT
-        final_verification_prompt = TASK1_FINAL_VERIFICATION_PROMPT
-    elif args.task == 3:
-        # TODO
-        pass
-    
     # 初始化 Generator
     generator = CoTGenerator(
         client,
         image_root=args.image_root,
-        system_prompt=system_prompt,
-        step_generation_prompt=step_generation_prompt,
-        final_verification_prompt=final_verification_prompt,
         model_name=args.model
     )
 
