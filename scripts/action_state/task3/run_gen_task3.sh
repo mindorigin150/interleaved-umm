@@ -4,7 +4,7 @@
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 
 # infer script path and other paths
-PROJECT_ROOT="$SCRIPT_DIR/../.."
+PROJECT_ROOT="$SCRIPT_DIR/../../.."
 SRC_DIR="$PROJECT_ROOT/src"
 
 ROOT_PATH="/run/determined/NAS1/public/lixinyuan/interleaved-co3d"
