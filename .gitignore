@@ -5,3 +5,4 @@ data/raw_images/
 data/
 debug/
 .env
+deploy/local/
