@@ -31,7 +31,7 @@ from utils import (
     get_relative_yaw,
     format_image_path, 
     save_jsonl_splits,
-    get_sequence_geometry,
+    get_sequence_geometry_pca,
     decompose_angle,
 )
 
@@ -41,21 +41,21 @@ class Task3Generator:
         self.image_prefix = image_prefix
         self.cat_name = self.loader.category.replace('_', ' ')
 
-    def _get_all_relative_angles(self, start_idx, all_frames, aligned_seq_data, mean_center, basis):
+    def _get_all_relative_angles(self, start_idx, all_frames, seq_data_dict, mean_center, basis):
         """
         计算序列中所有帧相对于 start_idx 的角度。
         
         Args:
             start_idx: 起始帧索引
             all_frames: 所有帧索引列表
-            aligned_seq_data: 对齐后的序列数据 {frame_idx: {'R': ..., 'T': ..., 'path': ...}}
+            seq_data_dict: 对齐后的序列数据 {frame_idx: {'R': ..., 'T': ..., 'path': ...}}
             mean_center: 场景中心
             basis: 基底矩阵
         
         Returns:
             列表: [{'idx': frame_idx, 'angle': relative_angle}, ...]
         """
-        start_info = aligned_seq_data[start_idx]
+        start_info = seq_data_dict[start_idx]
         results = []
         
         for f_idx in all_frames:
@@ -63,7 +63,7 @@ class Task3Generator:
                 results.append({'idx': f_idx, 'angle': 0.0})
                 continue
                 
-            f_info = aligned_seq_data[f_idx]
+            f_info = seq_data_dict[f_idx]
             yaw = get_relative_yaw(
                 start_info['R'], start_info['T'], 
                 f_info['R'], f_info['T'], 
@@ -81,7 +81,7 @@ class Task3Generator:
 
         # 获取几何信息（现在返回三个值）
         seq_data_dict = self.loader.seq_data[seq_name]
-        mean_center, basis, aligned_seq_data = get_sequence_geometry(seq_data_dict, align_to_standard=True)
+        mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
 
         min_int = config['min_interval']
         max_int = config['max_interval']
@@ -96,7 +96,7 @@ class Task3Generator:
             
             # 2. 计算所有后续帧相对于起点的角度（使用对齐后的数据）
             rel_data = self._get_all_relative_angles(
-                start_idx, frames, aligned_seq_data, mean_center, basis
+                start_idx, frames, seq_data_dict, mean_center, basis
             )
             
             # 过滤掉 start 之前的帧
@@ -183,11 +183,20 @@ class Task3Generator:
             "image_ref": format_image_path(ref_info['path'], self.loader.root_path, self.image_prefix)
         }
         
-        display_mapping = {} 
+        display_mapping = {}
+        candidates_meta = {}
+
         for k, item in enumerate(shuffled_candidates):
             display_label = k + 1
             images_dict[f"image_{display_label}"] = item['path']
             display_mapping[display_label] = item['true_order']
+            
+            # <--- [新增] 记录该 Display Image 的详细元数据
+            candidates_meta[str(display_label)] = {
+                "angle_relative_to_ref": item['angle_rel_ref'],
+                "true_rank": item['true_order'],
+                "image_key": f"image_{display_label}"
+            }
 
         # 2. 生成选项文本 (A/B/C/D)
         true_to_display = {v: k for k, v in display_mapping.items()}
@@ -216,81 +225,73 @@ class Task3Generator:
                 gt_option_label = label
 
         # ------------------------------------------------------------------
-        # 3. 生成 Think Process (CoT) - 细粒度每步一图
+        # 3. 构建 Oracle Meta 和 Chain (替代原本的文本生成)
         # ------------------------------------------------------------------
         
         is_clockwise = angles[-1] < 0
         direction_str = "clockwise" if is_clockwise else "counter-clockwise"
         
-        cot_lines = []
-        cot_lines.append(f"From the images followed, it should be a {direction_str} rotation.")
+        chain = []
+        images_dict_update = {} # 用于存储推理过程中的中间图
         
-        # 模拟当前相机的角度（相对于 Ref）
         current_simulated_angle = 0.0
         prev_target_angle = 0.0
-        
-        # 全局计数器，用于生成 reasoning_image_1, reasoning_image_2 ...
         reasoning_img_counter = 0
         
         # 遍历 4 个目标阶段 (Ref -> C1, C1 -> C2, ...)
+        # frame_indices[0] 是 Ref, frame_indices[1:] 是 C1, C2, C3, C4
+        
         for i in range(1, 5):
             target_angle = angles[i]
             true_delta = abs(target_angle - prev_target_angle)
             
-            # 拆解步长，例如 37度 -> [15, 15, 10] (假设允许稍微过冲或不足)
-            steps = decompose_angle(true_delta, ROTATION_STEPS)
+            # 拆解步长为 [30, 15]
+            steps = decompose_angle(true_delta, [30, 15])
             
-            matched_display_label = true_to_display[i]
+            matched_display_label = true_to_display[i] # 获取当前真实第i张图对应用户看到的 Label (1-4)
             
-            # 遍历拆解后的每一步
-            for step_idx, step in enumerate(steps):
+            for step_idx, step_deg in enumerate(steps):
                 reasoning_img_counter += 1
                 
                 # 1. 更新模拟角度
                 if is_clockwise:
-                    current_simulated_angle -= step
+                    current_simulated_angle -= step_deg
                 else:
-                    current_simulated_angle += step
+                    current_simulated_angle += step_deg
                 
-                # 2. 寻找最接近该角度的真实帧 (Nearest Neighbor)
-                # 在 all_rel_data 中找 abs(angle - current) 最小的那个
+                # 2. 寻找最接近该角度的真实帧
                 closest_frame_data = min(all_rel_data, key=lambda x: abs(x['angle'] - current_simulated_angle))
                 closest_frame_idx = closest_frame_data['idx']
-                
-                # 3. 将该帧加入 images 字典
                 closest_frame_info = self.loader.get_frame_info(seq_name, closest_frame_idx)
-                reasoning_key = f"reasoning_image_{reasoning_img_counter}"
-                images_dict[reasoning_key] = format_image_path(
+                
+                # 3. 【关键修改】始终生成 reasoning_image
+                # 不管是不是最后一步，都把当前视角的图存下来
+                result_key = f"reasoning_image_{reasoning_img_counter}"
+                images_dict_update[result_key] = format_image_path(
                     closest_frame_info['path'], self.loader.root_path, self.image_prefix
                 )
                 
-                # 4. 生成文本
-                # 判断是否是该阶段的最后一步（即到达了目标候选图附近）
+                # 4. 判断是否到达匹配点
                 is_last_step_of_phase = (step_idx == len(steps) - 1)
-                
-                prefix = "After I rotate" if (i == 1 and step_idx == 0) else "Then, after rotating"
-                
-                step_text = f"{prefix} {step} degrees {direction_str}, I can see <image_start>[{reasoning_key}]<image_end>"
-                
-                if is_last_step_of_phase:
-                    # 如果是最后一步，说明看到了候选图
-                    if i == 1:
-                        step_text += f", which matches image {matched_display_label} best, so the first should be {matched_display_label}."
-                    else:
-                        step_text += f", which resembles image {matched_display_label}. So the next should be {matched_display_label}."
-                else:
-                    # 如果只是中间步骤
-                    step_text += "."
-                
-                cot_lines.append(step_text)
+
+                # 4. 构建 Chain Item
+                chain_item = {
+                    "step_index": len(chain) + 1,
+                    "action": {
+                        "type": "rotate",
+                        "degrees": step_deg,
+                        "direction": direction_str,
+                        "total_angle_so_far": current_simulated_angle
+                    },
+                    "result_image_key": result_key,
+                    "is_key_frame": is_last_step_of_phase,
+                    "matched_display_label": matched_display_label if is_last_step_of_phase else None
+                }
+                chain.append(chain_item)
             
             prev_target_angle = target_angle
-
-        # 结论
-        cot_lines.append(f"So, the sequence should be {correct_str}, which indicates that option {gt_option_label} should be the right answer.")
-        
-        think_content = " ".join(cot_lines)
-        final_answer_field = f"<answer>{gt_option_label}</answer>"
+        # 合并图片字典
+        images_dict.update(images_dict_update)
 
         # ------------------------------------------------------------------
         # 4. 生成 Question Prompt (保持不变)
@@ -337,14 +338,14 @@ D. {sequence_options_text['sequence_D']}"""
             "category": self.loader.category,
             "question": question,
             "images": images_dict,
-            "metadata": {
-                "ref_frame": ref_idx,
-                "true_sequence_indices": true_candidates_indices,
-                "shuffled_display_order": [display_mapping[i] for i in range(1, 5)],
-                "angles_relative_to_ref": angles[1:],
-                "cot_trace": think_content
+            "oracle_meta": {
+                "direction": direction_str,
+                "correct_sequence_str": correct_str, # e.g. "2-1-4-3"
+                "correct_option_label": gt_option_label, # e.g. "B"
+                "chain": chain,
+                "candidates_meta": candidates_meta
             },
-            "gt_answer": final_answer_field
+            "gt_answer": f"<answer>{gt_option_label}</answer>" # 占位，后面会被 Generator 覆盖
         }
 
 
