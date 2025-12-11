@@ -371,3 +371,94 @@ def decompose_angle(target_angle, allowed_steps=[15, 30, 45]):
         steps_taken.append(allowed_steps[-1])
         
     return steps_taken
+
+
+def estimate_ground_normal_pca(R_list, T_list):
+    """
+    使用 PCA/SVD 拟合相机轨迹所在的平面，并利用相机 Up 向量消除方向歧义。
+    
+    Args:
+        R_list: 旋转矩阵列表
+        T_list: 平移向量列表
+        
+    Returns:
+        normal: 矫正后的地面法向量 (指向"天空")
+        mean_center: 轨迹的几何中心
+    """
+    # 1. 计算所有相机中心
+    centers = []
+    up_vectors = []
+    
+    for R, T in zip(R_list, T_list):
+        # 计算相机中心 C = -R^T * T
+        C = -np.dot(R.T, T)
+        centers.append(C)
+        
+        # 获取相机 Up 向量 (在世界坐标系下)
+        # PyTorch3D/Co3D 约定: R[1, :] 是相机 Y 轴 (Screen Down)
+        # 所以 Up 向量是 -R[1, :]
+        up_vec = -R[1, :]
+        up_vectors.append(up_vec)
+    
+    centers = np.array(centers)
+    up_vectors = np.array(up_vectors)
+    
+    # 2. SVD 拟合平面
+    mean_center = np.mean(centers, axis=0)
+    centered_points = centers - mean_center
+    
+    # 对点集进行奇异值分解
+    # vh 的最后一行对应最小奇异值，即平面的法向量
+    try:
+        u, s, vh = np.linalg.svd(centered_points)
+        normal = vh[2, :]
+    except np.linalg.LinAlgError:
+        # 如果 SVD 失败（例如点太少或共线），回退到默认 Y 轴
+        return np.array([0.0, 1.0, 0.0]), mean_center
+
+    # 3. 消除方向歧义 (Ambiguity Resolution)
+    # 计算法向量与所有相机 Up 向量的平均点积
+    # 如果大多数相机是正着拿的，它们的 Up 向量应该和地面法向量夹角小于 90 度
+    avg_up = np.mean(up_vectors, axis=0)
+     
+    if np.dot(normal, avg_up) > 0:
+        normal = -normal
+        
+    return normal, mean_center
+
+def get_sequence_geometry_pca(seq_data):
+    """
+    基于 PCA 拟合的动态对齐方法。
+    替代原有的 get_sequence_geometry。
+    """
+    # 提取所有 R 和 T
+    R_list = [info['R'] for info in seq_data.values()]
+    T_list = [info['T'] for info in seq_data.values()]
+    
+    # 1. 计算 PCA 法向量和中心
+    pca_normal, mean_center = estimate_ground_normal_pca(R_list, T_list)
+    
+    # 2. 构建新的基底 (Basis)
+    # 我们需要构建 [u, v, n]，其中 n = pca_normal
+    # u, v 是平面上的正交向量
+    
+    # 归一化法向量
+    n = pca_normal / np.linalg.norm(pca_normal)
+    
+    # 选取一个辅助向量来生成 u (避免与 n 平行)
+    if abs(n[0]) < 0.9:
+        arbitrary = np.array([1, 0, 0])
+    else:
+        arbitrary = np.array([0, 1, 0])
+        
+    # Gram-Schmidt 正交化
+    u = arbitrary - np.dot(arbitrary, n) * n
+    u = u / np.linalg.norm(u)
+    
+    v = np.cross(n, u)
+    v = v / np.linalg.norm(v)
+    
+    # Basis: rows are u, v, n
+    basis = np.stack([u, v, n], axis=0)
+    
+    return mean_center, basis, n
