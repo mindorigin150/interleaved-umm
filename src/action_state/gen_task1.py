@@ -44,7 +44,7 @@ from utils import (
     get_angle_diff,
     format_image_path,
     save_jsonl_splits,
-    get_sequence_geometry,
+    get_sequence_geometry_pca,
     decompose_angle
 )
 
@@ -83,11 +83,11 @@ class Task1Generator:
                     
         return True, target_yaw, distractor_yaws
 
-    def _get_all_relative_angles(self, start_idx, all_frames, aligned_seq_data, mean_center, basis):
+    def _get_all_relative_angles(self, start_idx, all_frames, seq_data_dict, mean_center, basis):
         """
         计算序列中所有帧相对于 start_idx 的角度。
         """
-        start_info = aligned_seq_data[start_idx]
+        start_info = seq_data_dict[start_idx]
         results = []
         
         for f_idx in all_frames:
@@ -95,7 +95,7 @@ class Task1Generator:
                 results.append({'idx': f_idx, 'angle': 0.0})
                 continue
                 
-            f_info = aligned_seq_data[f_idx]
+            f_info = seq_data_dict[f_idx]
             yaw = get_relative_yaw(
                 start_info['R'], start_info['T'], 
                 f_info['R'], f_info['T'], 
@@ -138,23 +138,23 @@ class Task1Generator:
             return None
 
         seq_data_dict = self.loader.seq_data[seq_name]
-        mean_center, basis, aligned_seq_data = get_sequence_geometry(seq_data_dict, align_to_standard=True)
+        mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
 
         max_attempts = 5000
         for _ in range(max_attempts):
             # A. 随机采样
             start_idx = random.choice(frames)
-            start_info = aligned_seq_data[start_idx]
+            start_info = seq_data_dict[start_idx]
             
             possible_targets = [f for f in frames if f != start_idx]
             if not possible_targets: continue
             target_idx = random.choice(possible_targets)
-            target_info = aligned_seq_data[target_idx]
+            target_info = seq_data_dict[target_idx]
             
             remaining = [f for f in frames if f != start_idx and f != target_idx]
             if len(remaining) < 3: continue
             distractor_indices = random.sample(remaining, 3)
-            distractor_infos = [aligned_seq_data[d] for d in distractor_indices]
+            distractor_infos = [seq_data_dict[d] for d in distractor_indices]
 
             # B. 验证几何约束 (Start/Target/Distractors 之间的互斥性)
             is_valid, target_yaw, distractor_yaws = self.verify(
@@ -170,7 +170,7 @@ class Task1Generator:
             if is_valid:
                 # === 关键修改：先获取所有帧角度，进行 CoT 可行性预检查 ===
                 all_rel_data = self._get_all_relative_angles(
-                    start_idx, frames, aligned_seq_data, mean_center, basis
+                    start_idx, frames, seq_data_dict, mean_center, basis
                 )
                 
                 # 如果 CoT 路径中间缺图，直接跳过，重新采样
