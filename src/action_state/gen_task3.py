@@ -341,7 +341,7 @@ D. {sequence_options_text['sequence_D']}"""
             "oracle_meta": {
                 "direction": direction_str,
                 "correct_sequence_str": correct_str, # e.g. "2-1-4-3"
-                "correct_option_label": gt_option_label, # e.g. "B"
+                "correct_label": gt_option_label, # e.g. "B"
                 "chain": chain,
                 "candidates_meta": candidates_meta
             },
