@@ -187,6 +187,7 @@ class CoTGenerator:
             # task1 args
             "total_degrees": meta.get('angle_degrees', 0),
             "final_img_abs_path": img_map.get(final_key, ""),
+            "direction": meta.get("direction"),
             # task3 args
             "correct_sequence_str": meta.get('correct_sequence_str', "")
         }

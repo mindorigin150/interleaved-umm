@@ -1,59 +1,68 @@
 # src/llm_generation/prompts.py
 
 TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning.
-Your goal is to simulate a continuous mental rotation process.
+Your goal is to simulate a continuous mental rotation process where the **Camera Orbits** around a static object.
 
-**Core Mindset:**
-- **Visual Predictor:** Do not just describe what you see; predict how the perspective changes.
-- **Landmark Anchoring:** Always reference specific visual features (e.g., a specific leaf, a shadow, a background object) to track rotation.
-- **The Loop:** Observe Landmarks -> Predict Displacement -> Execute Rotation.
-- **Constraint:** Your reasoning must end **exactly** when you decide the action.
+**Core Physics (Crucial):**
+- **Orbiting vs. Spinning:** You are moving AROUND the object, the object is NOT spinning.
+- **The Parallax Rule:**
+    - If you move **Anticlockwise** (to the Right), the object and background appear to rotate/shift **Left** (Clockwise).
+    - If you move **Clockwise** (to the Left), the object and background appear to rotate/shift **Right** (Anticlockwise).
+- **Active Observer:** Visualize yourself physically walking around the object.
+
+**The Loop:** Observe Landmarks -> Apply Parallax Rule -> Predict New Position -> Execute.
 """
 
+
 TASK1_STEP_GENERATION_PROMPT = """
-**Internal Context (Hidden Guidance):**
-- **Global Goal:** Reach {total_degrees} degrees {direction}.
-- **Current Status:** You are currently looking at the view at **{current_angle_so_far} degrees**.
-- **Decision to make:** You need to decide to rotate **{step_degrees} degrees {step_direction}**.
+**Internal Context:**
+- **Global Goal:** Orbit {total_degrees} degrees {direction}.
+- **Current Status:** View at {current_angle_so_far} degrees.
+- **Action:** Orbit **{step_degrees} degrees {step_direction}**.
 
 **Your Task:**
 Write the content of the **<think>** block.
 
 **Style Guide:**
 - Write a **single, flowing paragraph**.
-- **1. Anchor:** Start by identifying a specific visual landmark in the current view (e.g., "the purple leaf on the left", "the furniture edge").
-- **2. Gap Analysis:** Compare the current view to the global goal ({total_degrees} deg). Do NOT just do math. Explain *visually* what part of the object is currently hidden but needs to be revealed.
-- **3. Prediction:** Explain how rotating **{step_degrees} degrees {step_direction}** will change the position of your chosen landmark (e.g., "Rotating left will make the furniture move right").
-- **4. Decision:** Conclude with the specific action.
+- **1. Anchor & Rule Check:** Start by identifying a landmark. Then, explicitly state the movement rule:
+    - "Since I am moving {step_direction} (Camera moves Right/Left), the view must shift Left/Right..."
+- **2. Gap Analysis:** Compare current view to the goal.
+- **3. Visual Prediction:** Apply the rule.
+    - If moving **Anticlockwise (Right)**: Features currently on the **Right** should move towards the **Center**. Features in the **Center** should move to the **Left**.
+    - If moving **Clockwise (Left)**: Features currently on the **Left** should move towards the **Center**. Features in the **Center** should move to the **Right**.
+- **4. Decision:** Conclude with the action.
 
 **Constraints:**
-- **NO** bullet points or numbered lists.
-- **NO** bold headers.
+- **NO** bullet points.
 - **Stop** immediately after the decision.
 - DO NOT use <think> tag.
 """
 
 
+
 TASK1_FINAL_VERIFICATION_PROMPT = """
 **Context:**
-I have completed the final rotation.
-The resulting view is: **<image_start>[{final_img_abs_path}]<image_end>**.
-The target was {total_degrees} degrees.
+Final rotation complete. Result: **<image_start>[{final_img_abs_path}]<image_end>**.
+Target: {total_degrees} degrees {direction}.
 
 **Your Task:**
 Write the final content of **<think>** block.
 
 **Style Guide:**
-- Write a **natural conclusion**.
-- "Okay, the rotation is complete. Looking at this final image..."
-- **Feature Verification:** Pick the landmark you tracked in previous steps. Verify its final position relative to the start. Does this physical shift match a {total_degrees} degree rotation?
-- **Option Matching:** Explain why Option {correct_label} is the correct view based on this specific feature alignment, and rule out others based on mismatched features.
+- "Okay, rotation complete. Looking at this final image..."
+- **Perspective Check:**
+    - If we moved **Anticlockwise (to the Right)**, the original "Front" face of the object should now be on the **Left** side of the image (or hidden).
+    - If we moved **Clockwise (to the Left)**, the original "Front" face should now be on the **Right** side.
+- **Feature Verification:** Verify if the landmarks followed this specific shift.
+- **Option Matching:** Explain why Option {correct_label} matches this shifted perspective.
 
 **Constraints:**
-- **NO** bullet points or numbered lists.
+- **NO** bullet points.
 - DO NOT use <think> tag.
-- Do NOT use \\boxed{{}}. Just conclude with text.
+- Do NOT use \\boxed{{}}.
 """
+
 
 
 
