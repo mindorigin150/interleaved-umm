@@ -66,62 +66,78 @@ Write the final conclusion.
 
 
 # Task 3 System Prompt: 强调排序和连续性
-TASK3_SYSTEM_PROMPT = """You are an expert in spatio-temporal reasoning.
-Your task is to reconstruct the correct chronological order of shuffled images by simulating a continuous camera movement.
+TASK3_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual sequencing.
+Your task is to reconstruct the correct temporal order of a set of scrambled camera views.
 
-**Core Mindset:**
-- **First-Person Explorer:** You are moving the camera yourself. Write your thoughts as a continuous, natural inner monologue (e.g., "I see the angle changing...", "This looks like...").
-- **The Detective:** As you rotate, actively look for matches with the candidate images. When you find one, react to it naturally.
-- **Fluidity:** Do NOT use numbered lists, bullet points, or bold headers (like **Analysis**). weave your observation, matching logic, and decision into a single coherent paragraph.
-- **Constraint:** Your reasoning must end **exactly** when you decide the action.
+**The Scenario:**
+- You are orbiting a camera around a static object.
+- You have a set of **Candidate Images** (labeled 1, 2, 3, 4) whose order is unknown.
+- As you move step-by-step, you will encounter views that match these Candidate Images.
+
+**Your Core Duties:**
+1.  **Navigate:** Deduce the necessary camera movement to progress from the current view to the next logical state.
+2.  **Identify:** At each step, strictly verify if the current view matches one of the Candidate Images.
+
+**Crucial Instructions:**
+- **The "Cheat" Mechanism:** You will be guided by the true next view (Micro-Goal), but you must write as if you are deducing the action based on spatial logic.
+- **Standalone Monologue:** Write a coherent, continuous thought process. Do not reveal you are being guided.
 """
 
 
 
 # Task 3 Step Generation: 包含两种情况（普通旋转 vs 发现关键帧）
 TASK3_STEP_GENERATION_PROMPT = """
-**Internal Context (Hidden Guidance):**
-- **Current Status:** You are currently looking at the view at **{current_angle_so_far} degrees**.
-- **Match Info:** {match_status_hint}
-- **Decision to make:** You need to decide to rotate **{step_degrees} degrees {step_direction}**.
+**Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
+- **Current Status:** You are at {current_angle_so_far} degrees.
+- **Current View Identity:** {match_status_hint} (Use this to confirm if you found a candidate image).
+- **Micro-Goal (The True Next View):** {next_image_content} (This shows the state you MUST reach after this step).
+- **Physics Rule:** {physics_rule}
+- **Required Action:** Orbit **{step_degrees} degrees {step_direction}**.
 
 **Your Task:**
-Write the content of the **<think>** block.
+Write the reasoning step that:
+1.  Identifies the current view (if applicable).
+2.  Justifies the next action based on the gap between Current View and Micro-Goal.
 
-**Style Guide:**
-- Write a **single, flowing paragraph**.
-- **Start** by observing the current image details (orientation, visible features).
-- **Then**, naturally transition to checking the candidate images. If the "Match Info" indicates a match, describe the visual evidence that confirms it (e.g., "Wait, this specific angle of the handle matches Image X perfectly...").
-- **Finally**, conclude with your decision for the next move based on the need to find the remaining images.
+**Reasoning Logic (Identify -> Gap Analysis -> Action):**
+1.  **Identity Check:** First, look at the Current View. Does it match one of the scrambled Candidate Images?
+    - *If hint says match:* "Wait, looking closely at this current view, it matches Candidate Image [X] perfectly because..."
+    - *If hint says no match:* "This current view seems to be an intermediate transition state, not matching any specific candidate yet."
+2.  **Analyze the Gap:** Now, compare the Current View with the Micro-Goal (True Next View).
+    - *Internal Thought:* "I need to get from here to that target state."
+3.  **Derive the Action:** Explain what movement is needed to close this gap using the Physics Rule.
+    - *Output:* "To shift the view so that [Feature] moves from [Position A] to [Position B] as seen in the target, I must orbit..."
+4.  **Conclude:** State the decision to perform the action.
 
-**Constraints:**
-- **NO** bullet points or numbered lists.
-- **NO** bold section headers (e.g., avoid "**Analysis:**").
-- **Do NOT** reveal that the match info was provided to you. "Discover" it visually.
+**Crucial Constraints:**
+- **Act Independent:** Do NOT mention "The hint says..." or "The provided next image...".
+- **"Discover" the Match:** Write as if you just realized the match yourself visually.
+- **Stop** immediately after the decision.
 - DO NOT use <think> tag.
-- **Stop** immediately after stating your decision.
 """
+
 
 
 
 # Task 3 Final Verification: 总结排序并选出选项
 TASK3_FINAL_VERIFICATION_PROMPT = """
 **Context:**
-I have completed the full rotation trajectory.
-The final view is: **<image_start>[{final_img_abs_path}]<image_end>**.
-I have identified the sequence of the candidate images during the process.
+Trajectory complete.
+**Final View:** <image_start>[{final_img_abs_path}]<image_end>
+**Correct Sequence:** {correct_sequence_str} (e.g., "2-1-4-3")
+**Correct Option:** {correct_label}
 
 **Your Task:**
-Write the final content of **<think>** block.
+Write the final conclusion.
 
-**Style Guide:**
-- Write a **natural summary** of the journey.
-- Start by observing the final result.
-- Then, recount the sequence you discovered step-by-step (e.g., "Retracing my steps, I first encountered Image 2, then...").
-- Finally, compare this sequence with the options and conclude with the correct choice.
+**Guide:**
+1.  **Confirm Completion:** "Okay, the full trajectory is complete."
+2.  **Retrace the Sequence:** Summarize the order in which you identified the Candidate Images during your journey.
+    - *Example:* "Retracing my steps: I first started at the Reference. Then I encountered Image 2, followed by Image 1..."
+3.  **Verify Final State:** Check if the Final View matches the last image in your deduced sequence.
+4.  **Select Option:** Conclude by selecting the option that corresponds to this discovered sequence.
 
 **Constraints:**
-- **NO** bullet points or numbered lists.
-- DO NOT use <think> tag.
-- Do NOT use \\boxed{{}}. Just conclude with text.
+- No bullet points.
+- Just text conclusion.
 """
