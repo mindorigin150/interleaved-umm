@@ -137,6 +137,16 @@ class CoTGenerator:
                     match_status_hint_text = f"The view you are looking at RIGHT NOW corresponds to **Candidate Image {matched_label}**. Explicitly identify this match."
                 else:
                     match_status_hint_text = "The view you are looking at RIGHT NOW is an intermediate transition. It does NOT match any candidate image."
+                    
+            current_step_direction = step_action.get('direction', '')
+            if current_step_direction == 'anticlockwise':
+                # 逆时针 = 摄像机向右移 = 画面向左移
+                physics_rule_text = "Camera moves RIGHT -> View shifts LEFT. (Features on the Right move to Center; Center moves to Left)."
+            elif current_step_direction == 'clockwise':
+                # 顺时针 = 摄像机向左移 = 画面向右移
+                physics_rule_text = "Camera moves LEFT -> View shifts RIGHT. (Features on the Left move to Center; Center moves to Right)."
+            else:
+                physics_rule_text = "Maintain current view."
 
             # --- C. 构造参数字典 ---
             step_format_kwargs = {
@@ -146,6 +156,8 @@ class CoTGenerator:
                 "current_angle_so_far": current_angle_so_far,
                 "step_degrees": step_action.get('degrees', 0),
                 "step_direction": step_action.get('direction', ''),
+                "physics_rule": physics_rule_text,
+                "next_image_content": self._get_content(f"<image_start>[{next_key}]<image_end>", img_map),
               
                 # Task 3 特有 (Task 1 会自动忽略这个多余参数)
                 "match_status_hint": match_status_hint_text,
