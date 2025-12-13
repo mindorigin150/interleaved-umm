@@ -1,66 +1,62 @@
 # src/llm_generation/prompts.py
 
 TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning.
-Your goal is to simulate a continuous mental rotation process where the **Camera Orbits** around a static object.
+Your task is to perform a mental rotation of a camera around a static object.
+You must present your entire analysis as a coherent, multi-turn monologue that reads as a single, independent thought process.
 
-**Core Physics (Crucial):**
-- **Orbiting vs. Spinning:** You are moving AROUND the object, the object is NOT spinning.
-- **The Parallax Rule:**
-    - If you move **Anticlockwise** (to the Right), the object and background appear to rotate/shift **Left** (Clockwise).
-    - If you move **Clockwise** (to the Left), the object and background appear to rotate/shift **Right** (Anticlockwise).
-- **Active Observer:** Visualize yourself physically walking around the object.
+**Core Physics:**
+- You are orbiting a STATIC object. The object does not spin; YOU move.
+- **Parallax:** Backgrounds move in the opposite direction of your movement.
 
-**The Loop:** Observe Landmarks -> Apply Parallax Rule -> Predict New Position -> Execute.
+**Crucial Instructions:**
+- **The "Cheat" Mechanism:** You will be guided by the true next view (the target state), but your response must **NEVER** reveal that you saw this image. You must write as if you are deducing the necessary action based on your spatial goals.
+- **Standalone Monologue:** DO NOT act as if you are responding to a user or knew the correct answer beforehand. Your initial response, the intermediate steps, and your final conclusion should read like a seamless, continuous stream of consciousness.
 """
 
 
 TASK1_STEP_GENERATION_PROMPT = """
-**Internal Context:**
-- **Global Goal:** Orbit {total_degrees} degrees {direction}.
-- **Current Status:** View at {current_angle_so_far} degrees.
-- **Action:** Orbit **{step_degrees} degrees {step_direction}**.
+**Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
+- **Current Status:** You are at {current_angle_so_far} degrees.
+- **Micro-Goal (The True Next View):** {next_image_content} (This shows the state you MUST reach after this step).
+- **Physics Rule:** {physics_rule}
+- **Required Action:** Orbit **{step_degrees} degrees {step_direction}**.
 
 **Your Task:**
-Write the content of the **<think>** block.
+Write the reasoning step that justifies taking the Required Action.
 
-**Style Guide:**
-- Write a **single, flowing paragraph**.
-- **1. Anchor & Rule Check:** Start by identifying a landmark. Then, explicitly state the movement rule:
-    - "Since I am moving {step_direction} (Camera moves Right/Left), the view must shift Left/Right..."
-- **2. Gap Analysis:** Compare current view to the goal.
-- **3. Visual Prediction:** Apply the rule.
-    - If moving **Anticlockwise (Right)**: Features currently on the **Right** should move towards the **Center**. Features in the **Center** should move to the **Left**.
-    - If moving **Clockwise (Left)**: Features currently on the **Left** should move towards the **Center**. Features in the **Center** should move to the **Right**.
-- **4. Decision:** Conclude with the action.
+**Reasoning Logic (Gap Analysis -> Action Derivation):**
+1.  **Analyze the Gap:** Compare the Previous View (history) with the Micro-Goal (True Next View).
+    - *Internal Thought:* "In the current view, the purple leaf is on the Left. In the next view (Micro-Goal), it is in the Center."
+2.  **Derive the Action:** Explain what movement is needed to close this gap.
+    - *Output:* "To bring the purple leaf from the Left to the Center, I need the view to shift Left. According to the physics rule, shifting the view Left requires moving the Camera to the Right (Anticlockwise)."
+3.  **Conclude:** State the decision to perform the action.
 
-**Constraints:**
-- **NO** bullet points.
+**Crucial Constraints:**
+- **Act Independent:** Do NOT mention "The provided image" or "The target view". Instead, frame the Micro-Goal as your intention: "I need to adjust the view so that..."
+- **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move to achieve the desired visual alignment.
 - **Stop** immediately after the decision.
 - DO NOT use <think> tag.
+- DO NOT write the final answer yet.
 """
-
 
 
 TASK1_FINAL_VERIFICATION_PROMPT = """
 **Context:**
-Final rotation complete. Result: **<image_start>[{final_img_abs_path}]<image_end>**.
-Target: {total_degrees} degrees {direction}.
+Rotation complete.
+**Final Image (Your Mental Visualization):** <image_start>[{final_img_abs_path}]<image_end>
+**Correct Option:** {correct_label}
 
 **Your Task:**
-Write the final content of **<think>** block.
+Write the final conclusion.
 
-**Style Guide:**
-- "Okay, rotation complete. Looking at this final image..."
-- **Perspective Check:**
-    - If we moved **Anticlockwise (to the Right)**, the original "Front" face of the object should now be on the **Left** side of the image (or hidden).
-    - If we moved **Clockwise (to the Left)**, the original "Front" face should now be on the **Right** side.
-- **Feature Verification:** Verify if the landmarks followed this specific shift.
-- **Option Matching:** Explain why Option {correct_label} matches this shifted perspective.
+**Guide:**
+1.  **Confirm:** "Okay, the rotation is complete. Let's examine the final result..."
+2.  **Verify:** Check if the landmarks in the Final Image match the cumulative result of your previous rotations.
+3.  **Match:** Conclude by selecting the option that corresponds to this verified view. Explain why Option {correct_label} is the correct match based on specific features.
 
 **Constraints:**
-- **NO** bullet points.
-- DO NOT use <think> tag.
-- Do NOT use \\boxed{{}}.
+- No bullet points.
+- Just text conclusion.
 """
 
 
