@@ -36,16 +36,11 @@ def main():
     parser.add_argument("--output_file", type=str, required=True)
     parser.add_argument("--image_root", type=str, required=True, help="Root directory for images")
     
-    # [修改] model 参数现在应该是指向本地路径或 HuggingFace Hub ID
     parser.add_argument("--model", type=str, required=True, help="Path to local model or HF model ID")
     
     # [新增] vLLM 特定参数
     parser.add_argument("--tp_size", type=int, default=1, help="Tensor Parallel size (number of GPUs)")
     parser.add_argument("--gpu_memory_utilization", type=float, default=0.9, help="GPU memory utilization limit")
-
-    # [移除/废弃] API 相关的参数不再强制需要，但为了兼容性可以保留但不使用
-    parser.add_argument("--api_key", type=str, default=None, help="Not used in vLLM mode") 
-    parser.add_argument("--base_url", type=str, default=None, help="Not used in vLLM mode")
     
     args = parser.parse_args()
 
