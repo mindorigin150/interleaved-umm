@@ -10,10 +10,10 @@ from tqdm import tqdm
 # ===================== 配置区域 (请在此处修改) =====================
 
 # 1. JSONL 文件的根目录
-QUESTION_ROOT = 'data/questions'
+QUESTION_ROOT = 'data/questions/task3_metadata_v3'
 
 # 2. JSONL 数据中写的图片路径前缀 (目标前缀)
-TARGET_PREFIX = 'data/raw_images'
+TARGET_PREFIX = 'data/raw_images_v3'
 
 # 3. 图片实际存在的源目录 (源前缀)
 SOURCE_ROOT = '/run/determined/NAS1/public/lixinyuan/interleaved-co3d/data/original'

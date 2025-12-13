@@ -11,11 +11,11 @@ from action_state.utils import (
 
 # --- 配置 ---
 ROOT_PATH = "/run/determined/NAS1/public/lixinyuan/interleaved-co3d"
-CATEGORY = "bench"
-SEQUENCE_NAME = "590_88968_178574"  # 设置为 None 则绘制所有序列，否则指定单个序列名
-OUTPUT_DIR = "./debug/traj/task3"  # 输出目录
+CATEGORY = "hairdryer"
+SEQUENCE_NAME = "400_51395_100959"  # 设置为 None 则绘制所有序列，否则指定单个序列名
+OUTPUT_DIR = "./debug/traj/task1_v2"  # 输出目录
 
-HIGHLIGHT_FRAMES = [146, 153, 177, 161, 169]
+HIGHLIGHT_FRAMES = [5, 111, 92, 143, 172, 141, 129, 119]
 
 
 def plot_sequence_trajectory(loader, sequence_name, output_path, highlight_frames=None, verbose=True):

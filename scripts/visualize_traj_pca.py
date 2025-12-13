@@ -14,9 +14,9 @@ from action_state.utils import (
 ROOT_PATH = "/run/determined/NAS1/public/lixinyuan/interleaved-co3d"
 CATEGORY = "hairdryer"
 SEQUENCE_NAME = ""  # 设置为 None 则绘制所有序列，否则指定单个序列名
-OUTPUT_DIR = "./debug/traj_pca/hairdryer"  # 输出目录
+OUTPUT_DIR = "./debug/traj_v4_pca/hairdryer_before_filter"  # 输出目录
 
-HIGHLIGHT_FRAMES = [5, 111, 92, 143, 172, 141, 129, 119]
+HIGHLIGHT_FRAMES = []
 
 
 def plot_sequence_trajectory(loader, sequence_name, output_path, highlight_frames=None, verbose=True):
