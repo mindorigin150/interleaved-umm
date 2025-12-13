@@ -28,7 +28,7 @@ class CoTGenerator:
         self.image_root = image_root
         self.model_name = model_name
         # 判断是否为 vllm，其和API采用两种图片加载方式
-        self.is_vllm = "VLLMCLient" in client.__class__.__name__
+        self.is_vllm = "VLLMClient" in client.__class__.__name__
         
         self.prompt_map = {
             "camera_view_prediction": {
@@ -68,7 +68,11 @@ class CoTGenerator:
         return self.client.call_chat(messages, model=self.model_name)
 
     def process_single_entry(self, entry):
+        # 确定 task 种类
+        # task1: camera view prediction
+        # task3: camera view ordering
         task_type = entry.get('task', 'camera_view_prediction')
+        # 根据种类选择对应的 prompt
         prompts = self.prompt_map.get(task_type)
         if not prompts:
             raise ValueError(f"Unknown task type: {task_type}")
@@ -76,26 +80,39 @@ class CoTGenerator:
         meta = entry['oracle_meta']
         img_map = entry['images']
         chain = meta['chain']
-        
+      
         # 1. 初始化
+        # system prompt: system prompt template + "The question is: {question}"
         history_messages = [{"role": "system", "content": prompts["system"]}]
-        user_q = self._get_content(entry['question'], img_map)
-        history_messages.append({"role": "user", "content": user_q})
-        
+        # 把 question 加入历史对话中
+        question = self._get_content("**Question:\n**" + entry["question"], img_map)
+        history_messages.append({"role": "user", "content": question})
+      
         full_trace_parts = [] 
         cot_list = []
-        
+      
         current_angle_so_far = 0.0
-        
+      
         # 2. 循环生成 Chain (Think 1...N)
         for i, step in enumerate(chain):
+            # 这一步的目标图 I_k
             next_key = step['result_image_key']
             step_action = step['action']
-            
+          
             # --- A. 准备 Context ---
+            # 这里的 context 是：历史消息 + 这一轮的新指令
             current_turn_messages = copy.deepcopy(history_messages)
+            # 如果是第二步以后，需要给模型上一步的结果；将上一步的结果作为 User 的新输入放进去
             if i > 0:
-                current_turn_messages.append({"role": "user", "content": "Proceed to the next step."})
+                # 拿到上一步的 image 占位符，如 reasoning_image_1
+                prev_key = chain[i-1]['result_image_key']
+                # 构造 text instruction
+                # instruction: 这是上一步的结果，请继续
+                step_instruction_text = f"Here is the result of the previous step: <image_start>[{prev_key}]<image_end>. Proceed to the next step."
+                # 使用 _get_content 方法直接将图片嵌入，并得到 content
+                step_content = self._get_content(step_instruction_text, img_map)
+                
+                current_turn_messages.append({"role": "user", "content": step_content})
 
             # --- B. 准备 Task 3 特有的匹配提示 ---
             # 默认值为空字符串 (适配 Task 1)
@@ -112,16 +129,16 @@ class CoTGenerator:
                     prev_step = chain[i-1]
                     if prev_step.get('is_key_frame'):
                         is_current_view_match = True
+                        # 当前看到的图，对应的是要 order 的哪个 view
                         matched_label = prev_step['matched_display_label']
                 
-                # 生成提示文本 (注意：这里不需要再加 "- **Match Info:**" 前缀，因为 Prompt 模板里已经有了)
+                # 提示模型，注意当前 view 与 matched_label 的图是 match 的
                 if is_current_view_match:
                     match_status_hint_text = f"The view you are looking at RIGHT NOW corresponds to **Candidate Image {matched_label}**. Explicitly identify this match."
                 else:
                     match_status_hint_text = "The view you are looking at RIGHT NOW is an intermediate transition. It does NOT match any candidate image."
 
             # --- C. 构造参数字典 ---
-            # 【关键修复】：这里使用 "match_status_hint" 作为 key，对应 Prompt 中的 {match_status_hint}
             step_format_kwargs = {
                 # Task 1 & 3 通用
                 "total_degrees": meta.get('angle_degrees', 0),
@@ -129,61 +146,62 @@ class CoTGenerator:
                 "current_angle_so_far": current_angle_so_far,
                 "step_degrees": step_action.get('degrees', 0),
                 "step_direction": step_action.get('direction', ''),
-                
+              
                 # Task 3 特有 (Task 1 会自动忽略这个多余参数)
                 "match_status_hint": match_status_hint_text,
-                
+              
                 # 辅助
                 "next_image_key": img_map.get(next_key, next_key)
             }
-            
+          
             # --- D. 渲染 Prompt ---
             step_prompt_template = prompts["step"]
-            
-            # 这里不会再报 KeyError 了，因为 key 已经对齐
             cheat_prompt = step_prompt_template.format(**step_format_kwargs)
-            
+          
             current_turn_messages.append({"role": "user", "content": self._get_content(cheat_prompt, img_map)})
-            
+          
             # --- E. 调用模型 ---
             reasoning_text = self._call_llm_with_retry(current_turn_messages)
             cot_list.append(reasoning_text)
-            
+          
             think_block = f"<think>{reasoning_text}</think>"
             image_block = f"<image_start>[{next_key}]<image_end>"
-            
+          
             full_trace_parts.append(think_block)
             full_trace_parts.append(image_block)
-            
+          
             # --- F. 更新 History ---
-            assistant_content = f"{think_block} <image_start>[{img_map[next_key]}]<image_end>"
-            history_messages.append({"role": "assistant", "content": self._get_content(assistant_content, img_map)})
-            
+            # TODO: assistant 历史中不放 image ，其已经保留在 user query 中
+            assistant_content = f"{think_block}"
+            history_messages.append({"role": "assistant", "content": assistant_content})
+          
             current_angle_so_far = step_action.get('total_angle_so_far', 0.0)
 
         # 3. 最终验证
         current_turn_messages = copy.deepcopy(history_messages)
-        final_key = chain[-1]['result_image_key'] if chain else ""
-        
+        final_key = chain[-1]['result_image_key']
+      
         final_format_kwargs = {
-            "total_angle": meta.get('angle_degrees', 0),
-            "final_image_key": img_map.get(final_key, ""),
+            # common args
             "correct_label": meta.get('correct_label', ""), 
-            "correct_sequence_str": meta.get('correct_sequence_str', ""),
-            "correct_option_label": meta.get('correct_option_label', "")
+            # task1 args
+            "total_degrees": meta.get('angle_degrees', 0),
+            "final_img_abs_path": img_map.get(final_key, ""),
+            # task3 args
+            "correct_sequence_str": meta.get('correct_sequence_str', "")
         }
-        
+      
         final_prompt = prompts["final"].format(**final_format_kwargs)
         current_turn_messages.append({"role": "user", "content": self._get_content(final_prompt, img_map)})
-        
+      
         final_response_text = self._call_llm_with_retry(current_turn_messages)
         cot_list.append(final_response_text)
-        
+      
         full_trace_parts.append(f"<think>{final_response_text}</think>")
-        
+
         entry['reasoning'] = "".join(full_trace_parts)
         entry['oracle_meta']['cot'] = cot_list
-        
+      
         return entry
 
 
@@ -191,7 +209,7 @@ class CoTGenerator:
     def process_batch(self, entries):
         results = []
         logging.basicConfig(level=logging.INFO)
-        
+      
         for entry in tqdm(entries, desc="Generating CoT"):
             try:
                 res = self.process_single_entry(entry)
@@ -202,3 +220,4 @@ class CoTGenerator:
                 traceback.print_exc()
                 print("="*77)
         return results
+    
