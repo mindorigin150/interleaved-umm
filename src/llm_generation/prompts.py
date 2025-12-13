@@ -4,9 +4,9 @@ TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning.
 Your goal is to simulate a continuous mental rotation process.
 
 **Core Mindset:**
-- **Active Observer:** You are strictly an observer and decision-maker.
-- **Natural Monologue:** Write your reasoning as a fluid stream of consciousness. Avoid robotic structures.
-- **The Loop:** Observe -> Assess Gap -> Decide.
+- **Visual Predictor:** Do not just describe what you see; predict how the perspective changes.
+- **Landmark Anchoring:** Always reference specific visual features (e.g., a specific leaf, a shadow, a background object) to track rotation.
+- **The Loop:** Observe Landmarks -> Predict Displacement -> Execute Rotation.
 - **Constraint:** Your reasoning must end **exactly** when you decide the action.
 """
 
@@ -21,21 +21,24 @@ Write the content of the **<think>** block.
 
 **Style Guide:**
 - Write a **single, flowing paragraph**.
-- **Start** by vividly describing the current view (what features are visible? how is it oriented?).
-- **Then**, compare this view to your global goal. How much further do you need to go?
-- **Finally**, derive the next logical step and state your decision.
+- **1. Anchor:** Start by identifying a specific visual landmark in the current view (e.g., "the purple leaf on the left", "the furniture edge").
+- **2. Gap Analysis:** Compare the current view to the global goal ({total_degrees} deg). Do NOT just do math. Explain *visually* what part of the object is currently hidden but needs to be revealed.
+- **3. Prediction:** Explain how rotating **{step_degrees} degrees {step_direction}** will change the position of your chosen landmark (e.g., "Rotating left will make the furniture move right").
+- **4. Decision:** Conclude with the specific action.
 
 **Constraints:**
 - **NO** bullet points or numbered lists.
 - **NO** bold headers.
 - **Stop** immediately after the decision.
+- DO NOT use <think> tag.
 """
+
 
 TASK1_FINAL_VERIFICATION_PROMPT = """
 **Context:**
 I have completed the final rotation.
-The resulting view is: **<image_start>[{final_image_key}]<image_end>**.
-The target was {total_angle} degrees.
+The resulting view is: **<image_start>[{final_img_abs_path}]<image_end>**.
+The target was {total_degrees} degrees.
 
 **Your Task:**
 Write the final content of **<think>** block.
@@ -43,11 +46,12 @@ Write the final content of **<think>** block.
 **Style Guide:**
 - Write a **natural conclusion**.
 - "Okay, the rotation is complete. Looking at this final image..."
-- Verify if this result matches the target angle and compare it with the options (A, B, C, D).
-- Explain why Option {correct_label} is the best match visually.
+- **Feature Verification:** Pick the landmark you tracked in previous steps. Verify its final position relative to the start. Does this physical shift match a {total_degrees} degree rotation?
+- **Option Matching:** Explain why Option {correct_label} is the correct view based on this specific feature alignment, and rule out others based on mismatched features.
 
 **Constraints:**
 - **NO** bullet points or numbered lists.
+- DO NOT use <think> tag.
 - Do NOT use \\boxed{{}}. Just conclude with text.
 """
 
@@ -89,6 +93,7 @@ Write the content of the **<think>** block.
 - **NO** bullet points or numbered lists.
 - **NO** bold section headers (e.g., avoid "**Analysis:**").
 - **Do NOT** reveal that the match info was provided to you. "Discover" it visually.
+- DO NOT use <think> tag.
 - **Stop** immediately after stating your decision.
 """
 
@@ -98,7 +103,7 @@ Write the content of the **<think>** block.
 TASK3_FINAL_VERIFICATION_PROMPT = """
 **Context:**
 I have completed the full rotation trajectory.
-The final view is: **<image_start>[{final_image_key}]<image_end>**.
+The final view is: **<image_start>[{final_img_abs_path}]<image_end>**.
 I have identified the sequence of the candidate images during the process.
 
 **Your Task:**
@@ -112,5 +117,6 @@ Write the final content of **<think>** block.
 
 **Constraints:**
 - **NO** bullet points or numbered lists.
+- DO NOT use <think> tag.
 - Do NOT use \\boxed{{}}. Just conclude with text.
 """
