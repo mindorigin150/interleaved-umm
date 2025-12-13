@@ -32,16 +32,14 @@ class VLLMClient:
                 for item in content:
                     if item["type"] == "text":
                         new_content.append({"type": "text", "text": item["text"]})
-                    
-                    # 【关键分支】直接处理 PIL Image
+                  
                     elif item["type"] == "pil_image":
                         image_obj = item["image"]
                         image_inputs.append(image_obj)
-                        # Qwen2-VL 只需要占位符
                         new_content.append({"type": "image"})
-                
+
                 parsed_messages.append({"role": role, "content": new_content})
-            
+          
             elif isinstance(content, str):
                 parsed_messages.append({"role": role, "content": content})
 
@@ -63,7 +61,7 @@ class VLLMClient:
         # 3. Sampling
         sampling_params = SamplingParams(
             temperature=kwargs.get("temperature", 0.7),
-            max_tokens=kwargs.get("max_tokens", 2048),
+            max_tokens=kwargs.get("max_tokens", 65536), # 适当调大
             top_p=kwargs.get("top_p", 1.0)
         )
 
