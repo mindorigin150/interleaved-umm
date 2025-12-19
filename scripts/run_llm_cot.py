@@ -24,25 +24,35 @@ def load_jsonl(path):
             if line.strip(): data.append(json.loads(line))
     return data
 
-async def run_api_mode(generator, to_process, output_file):
-    """API 模式：利用 asyncio 实现真正的并发请求"""
-    async def task_wrapper(item, f, pbar):
-        try:
-            result = await generator.process_single_entry(item)
-            if result.get('reasoning'):
-                f.write(json.dumps(result, ensure_ascii=False) + '\n')
-                f.flush()
-        except Exception as e:
-            print(f"\n❌ Error processing {item.get('id')}: {e}")
-        finally:
-            pbar.update(1)
+async def run_api_mode(generator, to_process, output_file, concurrency=20):
+    """API 模式：使用 Semaphore 限制总任务数，防止内存溢出"""
+    
+    # 这里的 Semaphore 限制的是“同时处理的任务数”（包括图片加载和 API 请求）
+    sem = asyncio.Semaphore(concurrency)
 
-    print(f"🚀 API Mode: Processing {len(to_process)} entries concurrently...")
+    async def task_wrapper(item, f, pbar):
+        async with sem:  # 只有拿到令牌的任务才会开始加载图片和发起请求
+            try:
+                # 此时才会开始读取该 item 对应的图片
+                result = await generator.process_single_entry(item)
+                if result.get('reasoning'):
+                    f.write(json.dumps(result, ensure_ascii=False) + '\n')
+                    f.flush()
+            except Exception as e:
+                print(f"\n❌ Error processing {item.get('id')}: {e}")
+            finally:
+                pbar.update(1)
+
+    print(f"🚀 API Mode: Processing {len(to_process)} entries with window size {concurrency}...")
+    
     with open(output_file, 'a', encoding='utf-8') as f:
         with tqdm(total=len(to_process), desc="Generating (API)") as pbar:
+            # 创建所有任务对象，但受 sem 限制，它们不会同时运行
             tasks = [task_wrapper(item, f, pbar) for item in to_process]
             await asyncio.gather(*tasks)
+            
     await generator.client.close()
+
 
 def run_vllm_mode(generator, to_process, output_file, batch_size):
     """vLLM 模式：利用 generator 内部的 Step-level 批处理"""
