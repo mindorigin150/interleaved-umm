@@ -19,7 +19,7 @@ class VLLMClient:
         self.tokenizer = self.llm.get_tokenizer()
         print("vLLM 引擎初始化完成。")
 
-    def call_chat(self, messages: List[Dict[str, Any]], model: str = None, **kwargs) -> str:
+    async def call_chat(self, messages: List[Dict[str, Any]], model: str = None, **kwargs) -> str:
         parsed_messages = []
         image_inputs = []
 
@@ -102,3 +102,6 @@ class VLLMClient:
             final_texts.append(output.outputs[0].text)
         
         return final_texts
+
+    async def close(self):
+        pass
