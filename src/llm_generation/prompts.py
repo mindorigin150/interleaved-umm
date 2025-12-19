@@ -6,7 +6,7 @@ You must present your entire analysis as a coherent, multi-turn monologue that r
 
 **Core Physics:**
 - You are orbiting a STATIC object. The object does not spin; YOU move.
-- **Parallax:** Backgrounds move in the opposite direction of your movement.
+- **Parallax & Environment:** Backgrounds move in the opposite direction of your movement. **Crucially, observe the ground plane: reflections, shadows, and floor textures shift dynamically relative to the camera's position.**
 
 **Crucial Instructions:**
 - **The "Cheat" Mechanism:** You will be guided by the true next view (the target state), but your response must **NEVER** reveal that you saw this image. You must write as if you are deducing the necessary action based on your spatial goals.
@@ -26,14 +26,15 @@ Write the reasoning step that justifies taking the Required Action.
 
 **Reasoning Logic (Gap Analysis -> Action Derivation):**
 1.  **Analyze the Gap:** Compare the Previous View (history) with the Micro-Goal (True Next View).
-    - *Internal Thought:* "In the current view, the purple leaf is on the Left. In the next view (Micro-Goal), it is in the Center."
+    - *Internal Thought:* "In the current view, the purple leaf is on the Left. **Also, the floor reflection of the leaf is elongated towards the right.** In the next view (Micro-Goal), the leaf is Center **and the reflection is directly beneath it**."
+    - **Constraint:** You MUST mention at least one environmental detail (e.g., ground reflection, shadow position, or background marker) in your comparison.
 2.  **Derive the Action:** Explain what movement is needed to close this gap.
-    - *Output:* "To bring the purple leaf from the Left to the Center, I need the view to shift Left. According to the physics rule, shifting the view Left requires moving the Camera to the Right (Anticlockwise)."
+    - *Output:* "To bring the purple leaf to the Center **and align the reflection**, I need the view to shift Left..."
 3.  **Conclude:** State the decision to perform the action.
 
 **Crucial Constraints:**
-- **Act Independent:** Do NOT mention "The provided image" or "The target view". Instead, frame the Micro-Goal as your intention: "I need to adjust the view so that..."
-- **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move to achieve the desired visual alignment.
+- **Act Independent:** Do NOT mention "The provided image" or "The target view". Instead, frame the Micro-Goal as your intention.
+- **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move.
 - **Stop** immediately after the decision.
 - DO NOT use <think> tag.
 - DO NOT write the final answer yet.
@@ -74,6 +75,11 @@ Your task is to reconstruct the correct temporal order of a set of scrambled cam
 - You have a set of **Candidate Images** (labeled 1, 2, 3, 4) whose order is unknown.
 - As you move step-by-step, you will encounter views that match these Candidate Images.
 
+**Core Physics & Environmental Cues:**
+- **Orbiting:** The object is STATIC. YOU move around it.
+- **Parallax:** Background elements move opposite to your camera movement.
+- **Ground Truth:** Crucially, observe the **ground plane (reflections, shadows, floor textures)**. These environmental features shift dynamically and are essential for distinguishing between similar views and determining the precise sequence.
+
 **Your Core Duties:**
 1.  **Navigate:** Deduce the necessary camera movement to progress from the current view to the next logical state.
 2.  **Identify:** At each step, strictly verify if the current view matches one of the Candidate Images.
@@ -104,9 +110,10 @@ Write the reasoning step that:
     - *If hint says match:* "Wait, looking closely at this current view, it matches Candidate Image [X] perfectly because..."
     - *If hint says no match:* "This current view seems to be an intermediate transition state, not matching any specific candidate yet."
 2.  **Analyze the Gap:** Now, compare the Current View with the Micro-Goal (True Next View).
-    - *Internal Thought:* "I need to get from here to that target state."
+    - *Internal Thought:* "I need to get from here to that target state. **I notice the ground reflection in the target is shifted, indicating a change in perspective.**"
+    - **Instruction:** Verify changes in the background or ground plane (reflections/shadows) to confirm the rotation direction.
 3.  **Derive the Action:** Explain what movement is needed to close this gap using the Physics Rule.
-    - *Output:* "To shift the view so that [Feature] moves from [Position A] to [Position B] as seen in the target, I must orbit..."
+    - *Output:* "To shift the view so that [Feature] moves... **and the shadow rotates correctly**, I must orbit..."
 4.  **Conclude:** State the decision to perform the action.
 
 **Crucial Constraints:**
