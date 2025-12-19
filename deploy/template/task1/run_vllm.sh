@@ -30,8 +30,8 @@ cd $PROJECT_DIR
 find "$INPUT_BASE_DIR" -name "*.jsonl" | while read input_file; do
     
     # 1. 生成输出文件路径
-    # 将输入路径中的 "task1_metadata_v3" 替换为 "task1_v3"
-    output_file="${input_file/task1_metadata_v3/task1_v3}"
+    # 将输入路径中的 "task1_metadata_v3" 替换为 "task1_v3_vllm"
+    output_file="${input_file/task1_metadata_v3/task1_v3_vllm}"
     
     # 2. 自动创建输出文件所在的文件夹（如果不存在的话）
     # $(dirname "$output_file") 获取文件所在的目录路径
@@ -46,6 +46,7 @@ find "$INPUT_BASE_DIR" -name "*.jsonl" | while read input_file; do
         --input_file "$input_file" \
         --output_file "$output_file" \
         --image_root "$PROJECT_DIR" \
+        --mode "vllm" \
         --model "$MODEL" \
         --tp_size 2 \
         --gpu_memory_utilization 0.9

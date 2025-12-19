@@ -16,8 +16,12 @@ export https_proxy=
 echo "http_proxy: ${http_proxy}"
 
 # 脚本参数配置
-MODEL=""        # path to your model
+MODEL="gemini-3-flash-preview"        # name of your api model, gemini 3 flash preview for exmaple
 PROJECT_DIR=""  # path to your project root dir
+
+# REMEMBER to set your api key and base url!
+BASE_URL=""
+API_KEY=""
 
 # 定义输入和输出的基础目录
 INPUT_BASE_DIR="$PROJECT_DIR/data/questions/task3_metadata_v3"
@@ -30,8 +34,8 @@ cd $PROJECT_DIR
 find "$INPUT_BASE_DIR" -name "*.jsonl" | while read input_file; do
     
     # 1. 生成输出文件路径
-    # 将输入路径中的 "task3_metadata_v3" 替换为 "task3_v3"
-    output_file="${input_file/task3_metadata_v3/task3_v3}"
+    # 将输入路径中的 "task3_metadata_v3" 替换为 "task3_v3_api"
+    output_file="${input_file/task3_metadata_v3/task3_v3_api}"
     
     # 2. 自动创建输出文件所在的文件夹（如果不存在的话）
     # $(dirname "$output_file") 获取文件所在的目录路径
@@ -46,9 +50,9 @@ find "$INPUT_BASE_DIR" -name "*.jsonl" | while read input_file; do
         --input_file "$input_file" \
         --output_file "$output_file" \
         --image_root "$PROJECT_DIR" \
+        --mode "api" \
         --model "$MODEL" \
-        --tp_size 2 \
-        --gpu_memory_utilization 0.9
+        --concurrency 20
 
 done
 
