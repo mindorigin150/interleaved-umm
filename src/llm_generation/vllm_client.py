@@ -6,14 +6,14 @@ from vllm import LLM, SamplingParams
 logger = logging.getLogger(__name__)
 
 class VLLMClient:
-    def __init__(self, model_path: str, tensor_parallel_size: int = 1, gpu_memory_utilization: float = 0.9):
+    def __init__(self, model_path: str, tensor_parallel_size: int = 1, gpu_memory_utilization: float = 0.85):
         print(f"正在初始化 vLLM 引擎，模型路径: {model_path} ...")
         self.llm = LLM(
             model=model_path,
             tensor_parallel_size=tensor_parallel_size,
             gpu_memory_utilization=gpu_memory_utilization,
             trust_remote_code=True,
-            max_model_len=65536,
+            max_model_len=32768,
             limit_mm_per_prompt={"image": 20} 
         )
         self.tokenizer = self.llm.get_tokenizer()
@@ -61,7 +61,7 @@ class VLLMClient:
         # 3. Sampling
         sampling_params = SamplingParams(
             temperature=kwargs.get("temperature", 0.7),
-            max_tokens=kwargs.get("max_tokens", 65536), # 适当调大
+            max_tokens=kwargs.get("max_tokens", 16384),
             top_p=kwargs.get("top_p", 1.0)
         )
 
