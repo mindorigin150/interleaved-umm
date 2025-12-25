@@ -30,7 +30,7 @@
 
 - [Zebra-CoT: A Dataset for Interleaved Vision Language Reasoning](https://arxiv.org/pdf/2507.16746) -> zebra_cot
 
-- []()
+- [Hidden in plain sight: VLMs overlook their visual representations](https://arxiv.org/abs/2506.08008) -> hidden_in_plain_sight
 
 - []()
 
