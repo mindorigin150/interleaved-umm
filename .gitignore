@@ -7,3 +7,4 @@ debug/
 .env
 deploy/local/
 .vscode/
+*.pdf
