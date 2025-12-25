@@ -36,6 +36,8 @@ How to teach model to learn robust 3D mental modeling of real world.
 ## 我们方法的核心是什么？有什么是只有我们可以做到的？
 - interleaved-reasoning:
     > <text_token> -> <action_token> -> <image_token> -> ...
+    
+    期望模型在 interleaved reasoning 的过程中，学会
 
 - 关于 action_token 的讨论：
 

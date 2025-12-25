@@ -32,7 +32,7 @@
 
 - [Hidden in plain sight: VLMs overlook their visual representations](https://arxiv.org/abs/2506.08008) -> hidden_in_plain_sight
 
-- []()
+- [MindJourney: Test-Time Scaling with World Models for Spatial Reasoning](https://arxiv.org/pdf/2507.12508) -> mind_journey
 
 - []()
 
