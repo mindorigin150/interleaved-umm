@@ -34,7 +34,7 @@
 
 - [MindJourney: Test-Time Scaling with World Models for Spatial Reasoning](https://arxiv.org/pdf/2507.12508) -> mind_journey
 
-- []()
+- [How Much 3D Do Video Foundation Models Encode?](https://arxiv.org/pdf/2512.19949) -> 3d_video_model
 
 - []()
 
