@@ -276,7 +276,7 @@ class CoTGenerator:
             reasoning_text = await self._call_llm_with_retry(current_turn_messages)
             cot_list.append(reasoning_text)
           
-            think_block = f"<think>{reasoning_text}</think>"
+            think_block = f"THOUGHT {i}: {reasoning_text}"
             image_block = f"<image_start>[{next_key}]<image_end>"
           
             full_trace_parts.append(think_block)
@@ -309,11 +309,19 @@ class CoTGenerator:
       
         final_response_text = await self._call_llm_with_retry(current_turn_messages)
         cot_list.append(final_response_text)
-      
-        full_trace_parts.append(f"<think>{final_response_text}</think>")
+        
+        final_thought_idx = len(chain)
+        full_trace_parts.append(f"THOUGHT {final_thought_idx}: {final_response_text}")
 
-        entry['reasoning'] = "".join(full_trace_parts)
+        # 最终字段映射修改
+        entry['Question'] = entry.pop('question')
+        entry['Text Reasoning Trace'] = " ".join(full_trace_parts)
         entry['oracle_meta']['cot'] = cot_list
+        entry['Final Answer'] = str(meta.get('correct_label', ''))
+        
+        if 'images' in entry:
+            for img_key, img_path in entry['images'].items():
+                entry[img_key] = img_path
       
         return entry
 
@@ -563,7 +571,8 @@ class CoTGenerator:
 
                     if task_type_tag == "step":
                         # Chain 步骤
-                        think_block = f"<think>{reasoning_text}</think>"
+                        step_idx_in_chain = state['current_step']
+                        think_block = f"THOUGHT {step_idx_in_chain}: {reasoning_text}"
                         image_block = f"<image_start>[{result_key}]<image_end>"
 
                         state['full_trace_parts'].append(think_block)
@@ -574,7 +583,8 @@ class CoTGenerator:
 
                     elif task_type_tag == "final":
                         # 最终验证
-                        state['full_trace_parts'].append(f"<think>{reasoning_text}</think>")
+                        final_thought_idx = state['current_step']
+                        state['full_trace_parts'].append(f"THOUGHT {final_thought_idx}: {reasoning_text}")
                         state['completed'] = True
 
                     state['current_step'] += 1
@@ -590,10 +600,19 @@ class CoTGenerator:
             if state['error']:
                 logger.error(f"Entry {state['entry'].get('id', 'unknown')} failed: {state['error']}")
                 continue
+            
+            entry = state['entry']
+            entry['Question'] = entry.pop('question')
+            entry['Text Reasoning Trace'] = " ".join(state['full_trace_parts'])
+            entry['Final Answer'] = str(entry['oracle_data'].get('correct_label', ''))
+            
+            # 图片平铺
+            if 'images' in entry:
+                for k, v in entry['images'].items():
+                    entry[k] = v
 
-            state['entry']['reasoning'] = "".join(state['full_trace_parts'])
-            state['entry']['oracle_meta']['cot'] = state['cot_list']
-            results.append(state['entry'])
+            entry['oracle_meta']['cot'] = state['cot_list']
+            results.append(entry)
 
         return results
     

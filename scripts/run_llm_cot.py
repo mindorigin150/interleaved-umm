@@ -35,7 +35,7 @@ async def run_api_mode(generator, to_process, output_file, concurrency=20):
             try:
                 # 此时才会开始读取该 item 对应的图片
                 result = await generator.process_single_entry(item)
-                if result.get('reasoning'):
+                if result.get('Text Reasoning Trace'):
                     f.write(json.dumps(result, ensure_ascii=False) + '\n')
                     f.flush()
             except Exception as e:
@@ -88,7 +88,7 @@ def main():
     # 1. 加载与断点续传
     oracle_data = load_jsonl(args.input_file)
     processed_data = load_jsonl(args.output_file)
-    processed_ids = {item.get('id') or item.get('question') for item in processed_data if item.get('reasoning')}
+    processed_ids = {item.get('id') or item.get('question') for item in processed_data if item.get('Text Reasoning Trace')}
     to_process = [item for item in oracle_data if (item.get('id') or item.get('question')) not in processed_ids]
 
     if not to_process:
