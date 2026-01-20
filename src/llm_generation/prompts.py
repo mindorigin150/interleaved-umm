@@ -148,3 +148,78 @@ Write the final conclusion.
 - No bullet points.
 - Just text conclusion.
 """
+
+
+
+TASK4_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual keypoint tracking.
+Your task is to track a specific physical point on a static object as the camera orbits around it.
+
+**Core Physics & Tracking Rules:**
+- **Static Object:** The object (e.g., a banana) never moves. Only the camera moves in an orbital path.
+- **Physical Persistence:** A labeled point (e.g., Point A) is "anchored" to a specific physical spot on the object's surface. Even as the perspective changes, its position relative to the object's local features (spots, textures, edges, or nearby ArUco markers) remains constant.
+
+**Crucial Instructions:**
+- **The "Cheat" Mechanism:** You will be shown intermediate frames where points are already labeled (A, B, C...). You must use these labels to "confirm" your tracking, but your monologue must sound like you are deducing the point's location based on visual landmarks (e.g., "Point A stays right next to that dark brown cluster").
+
+- **Standalone Monologue:** Your response must be a continuous stream of consciousness. Do not acknowledge the user or the fact that you are looking at a sequence of images.
+"""
+
+
+TASK4_STEP_GENERATION_PROMPT = """
+**Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
+- **Current Status:** You are at {current_angle_so_far} degrees.
+- **Micro-Goal (The True Next View):** {next_image_content} (This shows the state you MUST reach after this step).
+- **Physics Rule:** {physics_rule}
+- **Required Action:** Orbit **{step_degrees} degrees {step_direction}**.
+
+**Your Task:**
+Write the reasoning step that:
+1.  Anchors the current visible points to the object's surface features.
+2.  Justifies the next action based on the gap between Current View and Micro-Goal.
+
+**Reasoning Logic (Anchor -> Gap Analysis -> Action):**
+1.  **Anchor Current State:** Look at the Current View. Describe the positions of **ALL visible points** relative to the object's surface features.
+    - *Internal Thought:* "In this current view, Point A is near the stem, Point B is on the upper curve, and Point C is near the dark spot at the bottom. They form a specific constellation on the surface."
+2.  **Analyze the Gap:** Now, compare the Current View with the Micro-Goal (True Next View). Look for changes in perspective, background, or occlusion.
+    - *Internal Thought:* "I need to reach the target state. **Comparing the two views, I notice the ArUco marker in the background has shifted to the [Left/Right], and the texture near Point A is becoming more visible/occluded.**"
+    - **Constraint:** You MUST mention environmental cues (background markers, floor patterns) or perspective shifts to justify the movement.
+3.  **Derive the Action:** Explain what movement is needed to close this gap using the Physics Rule.
+    - *Output:* "To shift the perspective so that the side features rotate into view... **and the background markers align with the target**, I must orbit..."
+4.  **Conclude:** State the decision to perform the action.
+
+**Crucial Constraints:**
+- **Act Independent:** Do NOT mention "The provided next image...". Frame the Micro-Goal as your intention.
+- **Holistic Tracking:** Do not focus on just one point; ensure the relative positions of all points remain consistent with the object's rigid body.
+- **Stop** immediately after the decision.
+- DO NOT use <think> tag.
+"""
+
+
+
+TASK4_FINAL_VERIFICATION_PROMPT = """
+**Context:**
+- **Question:** {question}
+- **Final Tracked State (Your Mental Result):** <image_start>[{final_source_abs_path}]<image_end> (This image contains points labeled with **Letters** like A, B, C...).
+- **Candidate Options (Target Image):** <image_start>[{final_target_abs_path}]<image_end> (This image contains points labeled with **Numbers** like 1, 2, 3...).
+- **Correct Match:** 
+{correct_mapping_list} (e.g., Point A corresponds to Number 1...)
+- **Correct Answer:** {correct_answer}
+
+**Your Task:**
+Write the final conclusion that answers the specific Question based on your tracking.
+
+**Guide:**
+1.  **Final Localization (Tracked State):** "Rotation complete. Let's examine the Final Tracked State." Describe the physical location of **ALL** visible points (A, B, C, etc.) on the object's surface features.
+    - *Example:* "Point A is clearly located at the tip, while Point B is near the brown spot..."
+2.  **Visual Comparison (Cross-Referencing):** Now, look at the Candidate Options image (with Numbers). Compare the geometric arrangement and surface features of the Numbered points against your Tracked Letter points.
+    - *Example:* "Looking at the candidate image, Point 1 is at the tip (matching A), and Point 2 is near the brown spot (matching B)..."
+3.  **Elimination & Matching:** Explicitly map the letters to the numbers based on these visual features.
+    - *Example:* "Therefore, Point A corresponds to Point 1, Point B corresponds to Point 2..."
+4.  **Final Answer:** Answer the specific **Question** provided in the context.
+    - *Example:* "The question asks for the correspondent of Point A. Based on the match, the correct option is..."
+
+**Constraints:**
+- No bullet points.
+- Just text conclusion.
+- Ensure you explicitly mention why the correct option matches the specific feature of the tracked point.
+"""

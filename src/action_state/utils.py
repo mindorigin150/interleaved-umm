@@ -4,6 +4,8 @@ import math
 import numpy as np
 import torch
 from pytorch3d.transforms import so3_exp_map
+from pathlib import Path
+from PIL import Image
 
 def get_camera_center(R, T):
     """计算相机中心: C = -R^T * T"""
@@ -462,3 +464,25 @@ def get_sequence_geometry_pca(seq_data):
     basis = np.stack([u, v, n], axis=0)
     
     return mean_center, basis, n
+
+
+
+def load_frames_from_directory(image_dir):
+    """从目录加载所有图像帧，返回列表（按文件名排序）
+
+    Returns:
+        List[PIL.Image]: 按文件名排序的图像列表，索引对应 tracks 的帧索引
+    """
+    image_dir = Path(image_dir)
+    image_files = sorted([
+        f for f in image_dir.iterdir()
+        if f.suffix.lower() in ['.jpg', '.jpeg', '.png', '.bmp']
+    ])
+    if len(image_files) == 0:
+        raise ValueError(f"No image files found in {image_dir}")
+
+    frames = []
+    for img_path in image_files:
+        img = Image.open(img_path).convert('RGB')
+        frames.append(img)
+    return frames

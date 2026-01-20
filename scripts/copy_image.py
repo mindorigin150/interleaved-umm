@@ -10,7 +10,7 @@ from tqdm import tqdm
 # ===================== 配置区域 (请在此处修改) =====================
 
 # 1. JSONL 文件的根目录
-QUESTION_ROOT = 'data/questions/task3_metadata_v3'
+QUESTION_ROOT = 'data/questions/task1_metadata_v3'
 
 # 2. JSONL 数据中写的图片路径前缀 (目标前缀)
 TARGET_PREFIX = 'data/raw_images_v3'

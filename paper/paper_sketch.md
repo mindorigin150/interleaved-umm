@@ -1,7 +1,9 @@
-# 故事梳理
+# 故事梳理 ver.1 (为什么需要显示、可度量、可闭环的 3D mental modeling)
 ## 我们正在解决的问题是什么？
 
-How to teach model to learn robust 3D mental modeling of real world. 
+**如何让模型学会对真实世界进行稳健的 3D mental modeling**
+
+- 不只是“看懂一张图”，而是能在“脑中”维持一个**可更新的3D状态**，支持**ego-centric motion / perspective shfit / 可控探索**
 
 
 ## 为什么这个问题很重要？
@@ -63,7 +65,7 @@ How to teach model to learn robust 3D mental modeling of real world.
 2. 跟 function call 有什么区别？跟 VLM + world model 或者 simulator 有什么区别？
     > 感觉本质上还是把生成模块当成一个“工具”，并且学会了何时调用工具
 3. 跟 agent 有什么区别？
-
+4. 由于 NVS 的固有缺陷：输入信息不足时（单张 image 输入无法覆盖的区域），如果要回答问题没办法想象出来；比如给一张盒子的图片，问盒子后面是什么，这显然是没法回答的；**如何让模型学会“拒绝”？即模型能自己感知到问题需要的信息是不足的，并不会乱编**
 
 
 # Introduction

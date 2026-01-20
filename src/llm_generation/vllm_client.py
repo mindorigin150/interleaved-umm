@@ -13,8 +13,9 @@ class VLLMClient:
             tensor_parallel_size=tensor_parallel_size,
             gpu_memory_utilization=gpu_memory_utilization,
             trust_remote_code=True,
-            max_model_len=32768,
-            limit_mm_per_prompt={"image": 20} 
+            max_model_len=16382,
+            limit_mm_per_prompt={"image": 20},
+            # enable_prefix_caching=True
         )
         self.tokenizer = self.llm.get_tokenizer()
         print("vLLM 引擎初始化完成。")

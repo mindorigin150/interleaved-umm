@@ -536,7 +536,9 @@ class CoTGenerator:
                     mini_batch_indices.append(state_idx)
 
                 # 批量加载图像（只在推理前加载当前批次）
+                t0 = time.time()
                 loaded_mini_batch = [self._load_images_in_messages(msgs) for msgs in mini_batch_messages]
+                t1 = time.time()
 
                 # 批量推理
                 try:
@@ -544,7 +546,7 @@ class CoTGenerator:
                     mini_batch_responses = self._call_llm_batch_with_retry(
                         loaded_mini_batch,
                         temperature=0.7,
-                        max_tokens=4096
+                        max_tokens=1024
                     )
                     batch_duration = time.time() - batch_start_time
 
@@ -553,6 +555,7 @@ class CoTGenerator:
                     # 计算吞吐量统计
                     samples_per_sec = len(mini_batch_messages) / batch_duration if batch_duration > 0 else 0
                     logger.info(f"  Batch {batch_i+1}/{num_batches} done: {len(mini_batch_messages)} samples in {batch_duration:.2f}s ({samples_per_sec:.2f} samples/s)")
+                    logger.info(f"Image Load: {t1-t0:.4f}s | Inference: {batch_duration:.4f}s | Batch Size: {len(mini_batch_messages)}")
 
                 except Exception as e:
                     logger.error(f"Batch {batch_i}/{num_batches-1} at step {step_idx} failed: {e}")
