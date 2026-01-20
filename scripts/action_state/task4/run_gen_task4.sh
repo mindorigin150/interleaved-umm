@@ -10,7 +10,7 @@ SRC_DIR="$PROJECT_ROOT/src"
 export PYTHONPATH="$SRC_DIR:$PYTHONPATH"
 
 ROOT_PATH="/run/determined/NAS1/public/lixinyuan/interleaved-co3d"
-OUTPUT_DIR="$PROJECT_ROOT/data/questions/task4_metadata_v1"
+OUTPUT_DIR="$PROJECT_ROOT/data/questions/task4_metadata_v4"
 # OUTPUT_DIR="$PROJECT_ROOT/test_data"
 
 FILTER_PATH="$PROJECT_ROOT/data/filter_log_v4_pca"
