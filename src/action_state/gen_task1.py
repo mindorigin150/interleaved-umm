@@ -28,6 +28,8 @@ D. <image_start>[image_D]<image_end>
 
 """
 
+MAX_ATTEMPTS = 5000
+
 
 import argparse
 import random
@@ -133,15 +135,13 @@ class Task1Generator:
         return True
 
     def generate_sample(self, seq_name, config):
+        # 加载所有 frames
         frames = self.loader.get_frames(seq_name)
-        if len(frames) < 10: # 稍微提高一点门槛，太短的序列很难凑齐中间帧
-            return None
-
         seq_data_dict = self.loader.seq_data[seq_name]
         mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
 
-        max_attempts = 5000
-        for _ in range(max_attempts):
+        # 尝试 MAX_ATTEMPTS 次随机采样 frame ，要求符合几何约束
+        for _ in range(MAX_ATTEMPTS):
             # A. 随机采样
             start_idx = random.choice(frames)
             start_info = seq_data_dict[start_idx]
