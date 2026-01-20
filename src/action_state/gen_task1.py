@@ -4,7 +4,7 @@
 注：{angle}就是 xx degrees, {direction} 就是 clockwise / anticlockwise
 
 1.
-The {object} in the image <image_start>[image_1]<image_end> remains **static**. Imagine a camera rotating around this {object}. The direction of rotation is defined from a **top-down bird's-eye view**.
+The {object} in the image <image_start>[problem_image]<image_end> remains **static**. Imagine a camera rotating around this {object}. The direction of rotation is defined from a **top-down bird's-eye view**.
 
 Please identify the view of the {object} after the camera rotates {angle} {direction} based on this top-down perspective, and select the correct answer.
 
@@ -15,7 +15,7 @@ D. <image_start>[image_D]<image_end>
 
 
 2.
-Given the initial view of a **static** {object}: <image_start>[image_1]<image_end>.
+Given the initial view of a **static** {object}: <image_start>[problem_image]<image_end>.
 
 Imagine looking at the setup from a bird's-eye view (from directly above) to determine the direction. Now, move the camera {angle} {direction} around the {object}.
 
@@ -28,7 +28,12 @@ D. <image_start>[image_D]<image_end>
 
 """
 
+# 在选帧时，最大重试次数
 MAX_ATTEMPTS = 5000
+# 推理过程中间的帧数，包括 start 和 end
+NUM_FRAMES = 4
+# 干扰项数量
+NUM_DISTRACTORS = 3
 
 
 import argparse
@@ -36,168 +41,95 @@ import random
 import json
 import os
 from tqdm import tqdm
-import numpy as np # 确保导入 numpy
+import numpy as np
+import logging
 
 # 导入公共工具库
-from utils import (
+from .utils import (
     CO3DDataLoader, 
-    get_relative_yaw,
     format_angle_direction,
-    get_angle_diff,
     format_image_path,
     save_jsonl_splits,
-    get_sequence_geometry_pca,
-    decompose_angle
 )
+
+from .frame_utils import (
+    select_frames_by_geometry,
+    select_distractor_frames_by_geometry,
+)
+
+logger = logging.getLogger(__name__)
 
 class Task1Generator:
     def __init__(self, loader, image_prefix):
         self.loader = loader
         self.image_prefix = image_prefix
-        self.cat_name = self.loader.category.replace('_', ' ')
-        # 定义旋转步长配置，与 create_entry 保持一致
-        self.ROTATION_STEPS = [30, 15] 
-        # 定义允许的最大误差（度）：如果模拟角度和真实图片角度相差超过此值，则认为该样本无效
-        self.MAX_COT_ERROR = 10.0
-
-    def verify(self, start_R, start_T, target_R, target_T, distractor_infos, 
-               min_angle, max_angle, min_interval, mean_center, basis):
-        """
-        Task 1 专用验证逻辑：
-        确保 Start, Target, Distractors 任意两张图之间的角度差都大于 min_interval
-        """
-        target_yaw = get_relative_yaw(start_R, start_T, target_R, target_T, mean_center, basis)
-        
-        if not (min_angle <= abs(target_yaw) <= max_angle):
-            return False, None, []
-
-        distractor_yaws = []
-        for d_info in distractor_infos:
-            d_yaw = get_relative_yaw(start_R, start_T, d_info['R'], d_info['T'], mean_center, basis)
-            distractor_yaws.append(d_yaw)
-
-        all_angles = [0.0, target_yaw] + distractor_yaws
-        
-        for i in range(len(all_angles)):
-            for j in range(i + 1, len(all_angles)):
-                if get_angle_diff(all_angles[i], all_angles[j]) < min_interval:
-                    return False, None, []
-                    
-        return True, target_yaw, distractor_yaws
-
-    def _get_all_relative_angles(self, start_idx, all_frames, seq_data_dict, mean_center, basis):
-        """
-        计算序列中所有帧相对于 start_idx 的角度。
-        """
-        start_info = seq_data_dict[start_idx]
-        results = []
-        
-        for f_idx in all_frames:
-            if f_idx == start_idx:
-                results.append({'idx': f_idx, 'angle': 0.0})
-                continue
-                
-            f_info = seq_data_dict[f_idx]
-            yaw = get_relative_yaw(
-                start_info['R'], start_info['T'], 
-                f_info['R'], f_info['T'], 
-                mean_center, basis
-            )
-            results.append({'idx': f_idx, 'angle': yaw})
-            
-        return results
-
-    def _check_cot_feasibility(self, target_yaw, all_rel_data):
-        """
-        [新增] 检查 CoT 路径的可行性。
-        如果中间某一步找不到足够接近的真实图片（误差 > MAX_COT_ERROR），则返回 False。
-        """
-        rotation_sign = 1 if target_yaw >= 0 else -1
-        total_delta = abs(target_yaw)
-        steps = decompose_angle(total_delta, self.ROTATION_STEPS)
-        
-        current_simulated_angle = 0.0
-        
-        for step in steps:
-            current_simulated_angle += (step * rotation_sign)
-            
-            # 寻找最近邻的角度差
-            min_diff = float('inf')
-            for item in all_rel_data:
-                diff = abs(item['angle'] - current_simulated_angle)
-                if diff < min_diff:
-                    min_diff = diff
-            
-            # 如果最近的一张图误差都很大，说明这里缺帧，不能生成高质量 CoT
-            if min_diff > self.MAX_COT_ERROR:
-                return False
-                
-        return True
+        self.cat_name = self.loader.category.replace('_', ' ') 
 
     def generate_sample(self, seq_name, config):
-        # 加载所有 frames
-        frames = self.loader.get_frames(seq_name)
-        seq_data_dict = self.loader.seq_data[seq_name]
-        mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
+        # 先选正确答案及 cot 的帧
+        frame_indices, angles = select_frames_by_geometry(
+            seq_name=seq_name,
+            loader=self.loader,
+            num_frames=NUM_FRAMES,
+            min_interval=config["min_interval_for_reasoning"],
+            max_interval=config["max_interval_for_reasoning"],
+            max_attempts=MAX_ATTEMPTS
+        )
+        if frame_indices is None or angles is None:
+            logger.debug(f"[{self.cat_name} | {seq_name}] Failed to select frames by geometry.")
+            return None
 
-        # 尝试 MAX_ATTEMPTS 次随机采样 frame ，要求符合几何约束
-        for _ in range(MAX_ATTEMPTS):
-            # A. 随机采样
-            start_idx = random.choice(frames)
-            start_info = seq_data_dict[start_idx]
+        # 产生 distractor
+        distractor_indices, distractor_angles = select_distractor_frames_by_geometry(
+            seq_name=seq_name,
+            loader=self.loader,
+            frame_indices=frame_indices,
+            angles=angles,
+            num_distractors=NUM_DISTRACTORS,
+            min_interval=config["min_interval_for_options"],
+            max_attempts=MAX_ATTEMPTS
+        )
+        if distractor_indices is None or distractor_angles is None:
+            logger.debug(f"[{self.cat_name} | {seq_name}] Failed to select distractor frames.")
+            return None
             
-            possible_targets = [f for f in frames if f != start_idx]
-            if not possible_targets: continue
-            target_idx = random.choice(possible_targets)
-            target_info = seq_data_dict[target_idx]
-            
-            remaining = [f for f in frames if f != start_idx and f != target_idx]
-            if len(remaining) < 3: continue
-            distractor_indices = random.sample(remaining, 3)
-            distractor_infos = [seq_data_dict[d] for d in distractor_indices]
+        # 根据上面的 frame_indices 和 distractors 构建 entry
+        # frame_indices[0] 是初始视角, frame_indices[-1] 是正确答案
+        return self.create_entry(
+            seq_name=seq_name,
+            frame_indices=frame_indices,
+            distractor_indices=distractor_indices,
+            angles=angles,
+            distractor_angles=distractor_angles,
+        )
 
-            # B. 验证几何约束 (Start/Target/Distractors 之间的互斥性)
-            is_valid, target_yaw, distractor_yaws = self.verify(
-                start_info['R'], start_info['T'],
-                target_info['R'], target_info['T'],
-                distractor_infos,
-                config['min_angle'], 
-                config['max_angle'], 
-                config['min_interval'],
-                mean_center, basis
-            )
-
-            if is_valid:
-                # === 关键修改：先获取所有帧角度，进行 CoT 可行性预检查 ===
-                all_rel_data = self._get_all_relative_angles(
-                    start_idx, frames, seq_data_dict, mean_center, basis
-                )
-                
-                # 如果 CoT 路径中间缺图，直接跳过，重新采样
-                if not self._check_cot_feasibility(target_yaw, all_rel_data):
-                    continue
-                
-                return self.create_entry(
-                    seq_name, start_idx, target_idx, distractor_indices,
-                    target_yaw, distractor_yaws, start_info, target_info, distractor_infos,
-                    all_rel_data 
-                )
-        return None
-
-    def create_entry(self, seq_name, start_idx, target_idx, distractor_indices, 
-                     target_yaw, distractor_yaws, start_info, target_info, distractor_infos,
-                     all_rel_data):
+    def create_entry(self, seq_name, frame_indices, distractor_indices, 
+                     angles, distractor_angles):
+        # 起始帧与结束帧信息，以及干扰项信息
+        start_idx = frame_indices[0]
+        target_idx = frame_indices[-1]
         
-        angle_deg, direction_str = format_angle_direction(target_yaw)
+        seq_data_dict = self.loader.seq_data[seq_name]
+        start_info = seq_data_dict[start_idx]
+        target_info = seq_data_dict[target_idx]
+        reasoning_infos = [seq_data_dict[f] for f in frame_indices[1:]]
+        distractor_infos = [seq_data_dict[d] for d in distractor_indices]
+        
+        # 旋转方向与角度信息
+        target_angle = angles[-1]
+        # 得到 target 对应的 angle 绝对值和方向(顺时针/逆时针)
+        angle_deg, direction_str = format_angle_direction(target_angle)
         
         # 1. 构建选项列表
         options = [{
+            "idx": target_idx,
             "path": format_image_path(target_info['path'], self.loader.root_path, self.image_prefix),
-            "angle": target_yaw,
+            "angle": target_angle,
             "is_correct": True
         }]
-        for d_idx, d_yaw, d_info in zip(distractor_indices, distractor_yaws, distractor_infos):
+        for d_idx, d_yaw, d_info in zip(distractor_indices, distractor_angles, distractor_infos):
             options.append({
+                "idx": d_idx,
                 "path": format_image_path(d_info['path'], self.loader.root_path, self.image_prefix),
                 "angle": d_yaw,
                 "is_correct": False
@@ -207,7 +139,7 @@ class Task1Generator:
         
         # 2. 映射到 A, B, C, D (保持不变，但记录正确答案的 Label)
         images_dict = {
-            "image_1": format_image_path(start_info['path'], self.loader.root_path, self.image_prefix)
+            "problem_image": format_image_path(start_info['path'], self.loader.root_path, self.image_prefix)
         }
         option_labels = ['A', 'B', 'C', 'D']
         correct_label = ""
@@ -220,6 +152,7 @@ class Task1Generator:
             images_dict[img_key] = opt["path"]
             
             options_meta[label] = {
+                "idx": opt["idx"],
                 "image_key": img_key,
                 "angle": opt["angle"],
                 "is_correct": opt["is_correct"]
@@ -227,51 +160,44 @@ class Task1Generator:
             
             if opt["is_correct"]:
                 correct_label = label
-        # ------------------------------------------------------------------
-        # 3. 构建 Oracle Chain (核心修改)
-        # ------------------------------------------------------------------
+
+        # --- 3. 构建 Oracle Chain ---
+        chain = []
+        prev_target_angle = angles[0]
         
-        rotation_sign = 1 if target_yaw >= 0 else -1
-        total_delta = abs(target_yaw)
-        steps = decompose_angle(total_delta, self.ROTATION_STEPS)
-        
-        oracle_chain = []
-        current_simulated_angle = 0.0
-        
-        # 记录每一步的详细信息
-        for step_idx, step_angle in enumerate(steps):
-            current_simulated_angle += (step_angle * rotation_sign)
-            
-            # 寻找最近邻帧
-            closest_frame_data = min(all_rel_data, key=lambda x: abs(x['angle'] - current_simulated_angle))
-            closest_frame_idx = closest_frame_data['idx']
-            closest_frame_info = self.loader.get_frame_info(seq_name, closest_frame_idx)
-            
-            # 定义这一步产生的中间图的 key
-            reasoning_key = f"reasoning_image_{step_idx + 1}"
-            images_dict[reasoning_key] = format_image_path(
-                closest_frame_info['path'], self.loader.root_path, self.image_prefix
+        for i in range(1 ,len(frame_indices)):
+            # 保存当前 frame
+            image_info = reasoning_infos[i - 1]
+            image_key = f"reasoning_image_{i}"
+            images_dict[image_key] = format_image_path(
+                image_info["path"], self.loader.root_path, self.image_prefix
             )
+            # target_angle: 当前 angle 相对于起始帧的总 angle
+            target_angle = angles[i]
+            # delta_angle: 当前 frame 相对于上一帧的 angle
+            delta_angle = target_angle - prev_target_angle
             
-            # 构造 Chain Item
             chain_item = {
-                "step_index": step_idx + 1,
+                "step_index": i,
                 "action": {
                     "type": "rotate",
-                    "degrees": step_angle,
+                    # 当前帧相对于上一帧的角度差
+                    "degrees": delta_angle,
                     "direction": direction_str,
-                    "total_angle_so_far": current_simulated_angle
+                    # 当前帧相对于起始帧的总共角度差
+                    "total_angle_so_far": target_angle
                 },
-                "result_image_key": reasoning_key,
-                "is_final_step": (step_idx == len(steps) - 1)
+                "result_image_key": image_key,
+                "is_final_step": (i == len(frame_indices) - 1)
             }
-            oracle_chain.append(chain_item)
+            chain.append(chain_item)
+
         # ------------------------------------------------------------------
         # 4. 生成 Prompt
         # ------------------------------------------------------------------
         template_id = random.choice([1, 2])
         if template_id == 1:
-            question = f"""The {self.cat_name} in the image <image_start>[image_1]<image_end> remains **static**. Imagine a camera rotating around this {self.cat_name}. The direction of rotation is defined from a **top-down bird's-eye view**.
+            question = f"""The {self.cat_name} in the image <image_start>[problem_image]<image_end> remains **static**. Imagine a camera rotating around this {self.cat_name}. The direction of rotation is defined from a **top-down bird's-eye view**.
 
 Please identify the view of the {self.cat_name} after the camera rotates {angle_deg} degrees {direction_str} based on this top-down perspective, and select the correct answer.
 
@@ -280,7 +206,7 @@ B. <image_start>[image_B]<image_end>
 C. <image_start>[image_C]<image_end>
 D. <image_start>[image_D]<image_end>"""
         else:
-            question = f"""Given the initial view of a **static** {self.cat_name}: <image_start>[image_1]<image_end>.
+            question = f"""Given the initial view of a **static** {self.cat_name}: <image_start>[problem_image]<image_end>.
 
 Imagine looking at the setup from a bird's-eye view (from directly above) to determine the direction. Now, move the camera {angle_deg} degrees {direction_str} around the {self.cat_name}.
 
@@ -307,10 +233,13 @@ D. <image_start>[image_D]<image_end>"""
                 "direction": direction_str,
                 "correct_label": correct_label,
                 "options": options_meta,
-                "chain": oracle_chain # 这是给 LLM 看的“剧本”
+                "chain": chain
             },
             # gt_answer 字段暂时留空或只放答案，等 Stage 2 再填入完整的 CoT
-            "gt_answer": f"<answer>{correct_label}</answer>" 
+            "gt_answer": f"<answer>{correct_label}</answer>",
+            "Final Answer": correct_label,
+            "Question": question,
+            **images_dict,
         }
 
 def main():
@@ -328,9 +257,9 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     
     # 几何约束配置
-    parser.add_argument("--min_angle", type=float, default=40.0)
-    parser.add_argument("--max_angle", type=float, default=140.0)
-    parser.add_argument("--min_interval", type=float, default=25.0)
+    parser.add_argument("--min_interval_for_reasoning", type=float, default=15.0, help="推理图片之间最小间距")
+    parser.add_argument("--max_interval_for_reasoning", type=float, default=25.0, help="推理图片之间最大间距")
+    parser.add_argument("--min_interval_for_options", type=float, default=45.0, help="各个选项图片之间最小间距")
     
     # 切分配置
     parser.add_argument("--train_ratio", type=float, default=0.8)
@@ -355,9 +284,9 @@ def main():
 
     all_results = []
     config = {
-        'min_angle': args.min_angle,
-        'max_angle': args.max_angle,
-        'min_interval': args.min_interval
+        "min_interval_for_reasoning": args.min_interval_for_reasoning,
+        "max_interval_for_reasoning": args.max_interval_for_reasoning,
+        "min_interval_for_options": args.min_interval_for_options,
     }
 
     for cat in categories:
@@ -403,4 +332,8 @@ def main():
     print(f"Done. Output saved to {args.output_dir}")
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
     main()
