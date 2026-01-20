@@ -29,7 +29,6 @@ NUM_SAMPLES=3
 NUM_FRAMES=4
 MIN_INTERVAL=20.0
 MAX_INTERVAL=30.0
-MAX_ANGLE=120.0
 
 NUM_POINTS=4
 MIN_DIST=50
@@ -58,7 +57,6 @@ DATA_ARGS=(
     --num_frames "$NUM_FRAMES"
     --min_interval "$MIN_INTERVAL"
     --max_interval "$MAX_INTERVAL"
-    --max_angle "$MAX_ANGLE"
     --seed "$SEED"
 )
 
