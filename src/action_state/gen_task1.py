@@ -29,7 +29,7 @@ D. <image_start>[image_D]<image_end>
 """
 
 # 在选帧时，最大重试次数
-MAX_ATTEMPTS = 5000
+MAX_ATTEMPTS = 50000
 # 推理过程中间的帧数，包括 start 和 end
 NUM_FRAMES = 4
 # 干扰项数量

@@ -49,125 +49,11 @@ from .utils import (
     load_frames_from_directory,
     get_relative_yaw,
     save_jsonl_splits,
-    decompose_angle,
     format_image_path,
 )
-
-
-# ------------------------------------------------------------
-# 公共几何工具：计算相对 yaw
-# ------------------------------------------------------------
-def get_all_relative_angles(start_idx, all_frames, seq_data_dict, mean_center, basis):
-    """
-    计算序列中所有帧相对于 start_idx 的 yaw 角度。
-
-    Returns:
-        list[dict]: [{'idx': frame_idx, 'angle': relative_yaw_deg}, ...]
-    """
-    start_info = seq_data_dict[start_idx]
-    results = []
-
-    for f_idx in all_frames:
-        if f_idx == start_idx:
-            results.append({"idx": f_idx, "angle": 0.0})
-            continue
-
-        f_info = seq_data_dict[f_idx]
-        yaw = get_relative_yaw(
-            start_info["R"],
-            start_info["T"],
-            f_info["R"],
-            f_info["T"],
-            mean_center,
-            basis,
-        )
-        results.append({"idx": f_idx, "angle": yaw})
-
-    return results
-
-
-# ------------------------------------------------------------
-# Step 1: 按几何约束选帧
-# ------------------------------------------------------------
-def select_frames_by_geometry(
-    seq_name,
-    loader,
-    num_frames: int,
-    min_interval: float,
-    max_interval: float,
-    max_angle: float,
-    max_attempts: int = 5000,
-):
-    """
-    在整条序列上选择一组帧 [f0, f1, ..., f_{num_frames-1}]，
-    满足：
-      - 相对 f0 的 yaw 单调递增（或递减）；
-      - 相邻两帧角度间隔在 [min_interval, max_interval] 之间；
-      - 整段跨度 |yaw(f_{last})| <= max_angle (< 180°).
-
-    Returns:
-        frame_indices: list[int]  按时间顺序的帧索引
-        angles:        list[float] 与 frame_indices 对应的相对 yaw（相对于 f0）
-        all_rel_data:  list[dict]  整条序列所有帧的角度信息（用于 oracle chain）
-    """
-    seq_data_dict = loader.seq_data[seq_name]
-    frames = sorted(loader.get_frames(seq_name))
-
-    if len(frames) < num_frames:
-        return None, None, None
-
-    # 计算场景几何，用于 yaw 计算
-    mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
-
-    for _ in range(max_attempts):
-        # 留出后面至少 num_frames-1 个索引，增加成功率
-        if len(frames) > num_frames:
-            candidate_starts = frames[: -(num_frames - 1)]
-        else:
-            candidate_starts = frames
-
-        start_idx = random.choice(candidate_starts)
-
-        # 计算所有帧相对 start 的角度
-        all_rel_data = get_all_relative_angles(
-            start_idx, frames, seq_data_dict, mean_center, basis
-        )
-
-        # 构造链条
-        chain = [{"idx": start_idx, "angle": 0.0}]
-        future_candidates = [x for x in all_rel_data if x["idx"] > start_idx]
-
-        for _step in range(num_frames - 1):
-            last = chain[-1]
-            last_angle = last["angle"]
-
-            valid_next = []
-            for cand in future_candidates:
-                if cand["idx"] <= last["idx"]:
-                    continue
-                diff = abs(cand["angle"] - last_angle)
-                if diff < min_interval or diff > max_interval:
-                    continue
-                # 总跨度 < max_angle
-                if abs(cand["angle"]) > max_angle:
-                    continue
-                # 单调性：绝对角度要远离 start（避免转回来）
-                if abs(cand["angle"]) <= abs(last_angle):
-                    continue
-                valid_next.append(cand)
-
-            if not valid_next:
-                break
-
-            next_frame = random.choice(valid_next)
-            chain.append(next_frame)
-
-        if len(chain) == num_frames:
-            frame_indices = [c["idx"] for c in chain]
-            angles = [c["angle"] for c in chain]
-            return frame_indices, angles, all_rel_data
-
-    return None, None, None
+from .frame_utils import (
+    select_frames_by_geometry,
+)
 
 
 # ------------------------------------------------------------
@@ -282,7 +168,6 @@ class Task4Generator:
         source_labels,
         target_labels,
         angles,
-        all_rel_data,
         tracks,
     ):
         """
@@ -301,7 +186,6 @@ class Task4Generator:
             source_labels: ["A","B","C","D"]
             target_labels: ["1","2","3","4"] (已打乱)
             angles: 相对于起始帧的角度列表（长度与 frame_indices 相同）
-            all_rel_data: 整条序列所有帧的 yaw 信息 (idx, angle)
             tracks: (1, T, N, 2)
             frame_indices: 用来构造 reasoning_images
 
@@ -363,9 +247,6 @@ class Task4Generator:
         prev_target_angle = angles[0]
 
         # 方便根据角度查找最近帧
-        # all_rel_data: list[{"idx": frame_idx, "angle": yaw}, ...]
-        # 注意：all_rel_data 的角度是相对于 start_idx 的
-
         for i in range(1, len(frame_indices)):
             # target_angle: 当前 frame 相对于起始帧的 angle
             target_angle = angles[i]
@@ -609,13 +490,12 @@ def main():
 
             for sample_idx in range(args.num_samples):
                 # --- Step 1: 按几何约束选帧 ---
-                frame_indices, angles, all_rel_data = select_frames_by_geometry(
+                frame_indices, angles = select_frames_by_geometry(
                     seq_name=seq,
                     loader=loader,
                     num_frames=args.num_frames,
                     min_interval=args.min_interval,
                     max_interval=args.max_interval,
-                    max_angle=args.max_angle,
                 )
                 if frame_indices is None:
                     skip_no_frames += 1
@@ -694,7 +574,6 @@ def main():
                     source_labels=source_labels,
                     target_labels=target_labels,
                     angles=angles,
-                    all_rel_data=all_rel_data,
                     tracks=tracks,
                 )
 
