@@ -1,5 +1,6 @@
 import random
 import logging
+import torch
 
 from .utils import (
     get_sequence_geometry_pca,
@@ -13,6 +14,11 @@ from .geometry_utils import (
 logger = logging.getLogger(__name__)
 # 默认最大重试次数
 DEFAULT_MAX_ATTEMPTS = 5000
+
+# 对于 task4 ，默认的点数
+DEFAULT_NUM_POINTS = 4
+# 对于 task4 ，默认的点之间最小距离
+DEFAULT_MIN_DIST = 40
 
 
 def select_frames_by_geometry(
@@ -162,3 +168,84 @@ def select_distractor_frames_by_geometry(
         
     # 全部尝试失败返回空
     return None, None
+
+
+# 在给定帧上选点
+def select_points_on_frames(
+    tracks,
+    visibility,
+    frame_indices,
+    num_points: int = DEFAULT_NUM_POINTS,
+    min_dist: int = DEFAULT_MIN_DIST,
+):
+    """
+    在指定的 frame_indices 上，从 tracks 中选择 num_points 个点：
+      - 在所有这些帧上都可见；
+      - 点与点之间在每一帧中都保持至少 min_dist 像素距离。
+    注意 frame_indices 是从 1 开始算的
+    tracks 和 visibility 是从 0 开始编号的
+
+    Args:
+        tracks (torch.Tensor): (1, T, N, 2)
+        visibility (torch.Tensor): (1, T, N)
+        frame_indices (list[int]): 已经选好的帧索引（0-based）
+
+    Returns:
+        dict 或 None:
+            {
+                "frame_indices": frame_indices,
+                "point_indices": [p0, p1, ..., p_{num_points-1}],
+                "colors": [(B,G,R), ...]  # 与点一一对应
+            }
+            若无法选出足够点则返回 None
+    """
+    # 先把 frame_indices 转换成 0 based 防止出错
+    frame_idx_0_based = [idx - 1 for idx in frame_indices]
+
+    # 可见性子集 (F, N)
+    vis_subset = visibility[0, frame_idx_0_based, :]
+    common_visible_mask = torch.all(vis_subset, dim=0)  # (N,)
+    common_visible_indices = torch.where(common_visible_mask)[0].tolist()
+
+    if len(common_visible_indices) < num_points:
+        return None
+
+    random.shuffle(common_visible_indices)
+
+    chosen_point_ids = []
+    # (F, num_candidates, 2)
+    candidate_coords = tracks[0, frame_idx_0_based][:, common_visible_indices, :]
+
+    for i, cand_idx in enumerate(common_visible_indices):
+        if len(chosen_point_ids) >= num_points:
+            break
+
+        curr_coords = candidate_coords[:, i, :]  # (F, 2)
+        is_valid = True
+
+        for chosen in chosen_point_ids:
+            prev_coords = tracks[0, frame_idx_0_based, chosen, :]  # (F, 2)
+            dists = torch.norm(curr_coords - prev_coords, dim=-1)  # (F,)
+            if torch.any(dists < min_dist):
+                is_valid = False
+                break
+
+        if is_valid:
+            chosen_point_ids.append(cand_idx)
+
+    if len(chosen_point_ids) < num_points:
+        return None
+
+    # 所有点统一给一种随机颜色
+    color = (
+        random.randint(50, 255),
+        random.randint(50, 255),
+        random.randint(50, 255),
+    )
+    colors = [color for _ in range(num_points)]
+
+    return {
+        "frame_indices": frame_indices,
+        "point_indices": chosen_point_ids,
+        "colors": colors,
+    }
