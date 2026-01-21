@@ -196,7 +196,7 @@ class Task1Generator:
                     "degrees": abs(delta_angle),
                     "direction": direction_str,
                     # 当前帧相对于起始帧的总共角度差
-                    "total_angle_so_far": target_angle
+                    "total_angle_so_far": abs(target_angle)
                 },
                 "result_image_key": image_key,
                 "is_final_step": (i == len(frame_indices) - 1)
