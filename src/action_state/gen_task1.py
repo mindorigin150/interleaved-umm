@@ -35,6 +35,28 @@ NUM_FRAMES = 4
 # 干扰项数量
 NUM_DISTRACTORS = 3
 
+# 问题模板
+QUESTION_TEMPLATES = [
+    """The {category} in the image <image_start>[problem_image]<image_end> remains **static**. Imagine a camera rotating around this {category}. The direction of rotation is defined from a **top-down bird's-eye view**.
+
+Please identify the view of the {category} after the camera rotates {angle_degrees} degrees {direction} based on this top-down perspective, and select the correct answer.
+
+A. <image_start>[image_A]<image_end>
+B. <image_start>[image_B]<image_end>
+C. <image_start>[image_C]<image_end>
+D. <image_start>[image_D]<image_end>""",
+    """Given the initial view of a **static** {category}: <image_start>[problem_image]<image_end>.
+
+Imagine looking at the setup from a bird's-eye view (from directly above) to determine the direction. Now, move the camera {angle_degrees} degrees {direction} around the {category}.
+
+Which of the following images shows what the {category} looks like from this new position?
+
+A. <image_start>[image_A]<image_end>
+B. <image_start>[image_B]<image_end>
+C. <image_start>[image_C]<image_end>
+D. <image_start>[image_D]<image_end>"""
+]
+
 
 import argparse
 import random
@@ -184,27 +206,11 @@ class Task1Generator:
         # ------------------------------------------------------------------
         # 4. 生成 Prompt
         # ------------------------------------------------------------------
-        template_id = random.choice([1, 2])
-        if template_id == 1:
-            question = f"""The {self.cat_name} in the image <image_start>[problem_image]<image_end> remains **static**. Imagine a camera rotating around this {self.cat_name}. The direction of rotation is defined from a **top-down bird's-eye view**.
-
-Please identify the view of the {self.cat_name} after the camera rotates {angle_deg} degrees {direction_str} based on this top-down perspective, and select the correct answer.
-
-A. <image_start>[image_A]<image_end>
-B. <image_start>[image_B]<image_end>
-C. <image_start>[image_C]<image_end>
-D. <image_start>[image_D]<image_end>"""
-        else:
-            question = f"""Given the initial view of a **static** {self.cat_name}: <image_start>[problem_image]<image_end>.
-
-Imagine looking at the setup from a bird's-eye view (from directly above) to determine the direction. Now, move the camera {angle_deg} degrees {direction_str} around the {self.cat_name}.
-
-Which of the following images shows what the {self.cat_name} looks like from this new position?
-
-A. <image_start>[image_A]<image_end>
-B. <image_start>[image_B]<image_end>
-C. <image_start>[image_C]<image_end>
-D. <image_start>[image_D]<image_end>"""
+        question = random.choice(QUESTION_TEMPLATES).format(
+            category=self.cat_name,
+            angle_degrees=angle_deg,
+            direction=direction_str
+        )
 
         # ------------------------------------------------------------------
         # 5. 返回结构化数据 (不再包含 cot_trace 字符串)
