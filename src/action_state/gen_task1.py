@@ -193,7 +193,7 @@ class Task1Generator:
                 "action": {
                     "type": "rotate",
                     # 当前帧相对于上一帧的角度差
-                    "degrees": delta_angle,
+                    "degrees": abs(delta_angle),
                     "direction": direction_str,
                     # 当前帧相对于起始帧的总共角度差
                     "total_angle_so_far": target_angle
