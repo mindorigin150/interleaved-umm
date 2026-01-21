@@ -202,6 +202,7 @@ class Task1Generator:
                 "is_final_step": (i == len(frame_indices) - 1)
             }
             chain.append(chain_item)
+            prev_target_angle = target_angle
 
         # ------------------------------------------------------------------
         # 4. 生成 Prompt
