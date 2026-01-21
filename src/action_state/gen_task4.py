@@ -226,7 +226,7 @@ D. Point {options_text["D"]}"""
             "sequence": seq_name,
             "question": question,
             "images": images_dict,
-            "oracle_meta": {
+            "task_info": {
                 "direction": direction_str,
                 "total_angle": target_angle,
                 "frame_indices": frame_indices,
