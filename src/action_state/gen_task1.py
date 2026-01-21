@@ -312,12 +312,10 @@ def main():
             continue
         
         for seq in tqdm(sequences, desc=f"Task1 - {cat}", leave=False):
-            sample_idx = 0
-            for _ in range(args.num_samples):
+            for sample_idx in range(args.num_samples):
                 sample = generator.generate_sample(seq, sample_idx, config)
                 if sample:
                     all_results.append(sample)
-                    sample_idx += 1
 
     print(f"Total generated: {len(all_results)}")
     save_jsonl_splits(
