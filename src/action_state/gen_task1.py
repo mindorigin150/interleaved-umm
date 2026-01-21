@@ -65,7 +65,7 @@ class Task1Generator:
         self.image_prefix = image_prefix
         self.cat_name = self.loader.category.replace('_', ' ') 
 
-    def generate_sample(self, seq_name, config):
+    def generate_sample(self, seq_name, sample_idx, config):
         # 先选正确答案及 cot 的帧
         frame_indices, angles = select_frames_by_geometry(
             seq_name=seq_name,
@@ -95,17 +95,6 @@ class Task1Generator:
             
         # 根据上面的 frame_indices 和 distractors 构建 entry
         # frame_indices[0] 是初始视角, frame_indices[-1] 是正确答案
-        return self.create_entry(
-            seq_name=seq_name,
-            frame_indices=frame_indices,
-            distractor_indices=distractor_indices,
-            angles=angles,
-            distractor_angles=distractor_angles,
-        )
-
-    def create_entry(self, seq_name, frame_indices, distractor_indices, 
-                     angles, distractor_angles):
-        # 起始帧与结束帧信息，以及干扰项信息
         start_idx = frame_indices[0]
         target_idx = frame_indices[-1]
         
@@ -221,20 +210,21 @@ D. <image_start>[image_D]<image_end>"""
         # 5. 返回结构化数据 (不再包含 cot_trace 字符串)
         # ------------------------------------------------------------------
         return {
-            "id": f"task1_{seq_name}_{start_idx}_{target_idx}",
+            "id": f"task1_{self.cat_name}_{seq_name}_{sample_idx}",
             "task": "camera_view_prediction",
+            "category": self.cat_name,
             "sequence": seq_name,
             "question": question,
+            "options": options_meta,
             "images": images_dict, # 包含 start, options, 和所有的 reasoning_images
-            "oracle_meta": {
+            "task_info": {
                 "start_frame": start_idx,
                 "target_frame": target_idx,
                 "angle_degrees": angle_deg,
                 "direction": direction_str,
                 "correct_label": correct_label,
-                "options": options_meta,
-                "chain": chain
             },
+            "chain": chain,
             # gt_answer 字段暂时留空或只放答案，等 Stage 2 再填入完整的 CoT
             "gt_answer": f"<answer>{correct_label}</answer>",
             "Final Answer": correct_label,
@@ -316,10 +306,12 @@ def main():
             continue
         
         for seq in tqdm(sequences, desc=f"Task1 - {cat}", leave=False):
+            sample_idx = 0
             for _ in range(args.num_samples):
-                sample = generator.generate_sample(seq, config)
+                sample = generator.generate_sample(seq, sample_idx, config)
                 if sample:
                     all_results.append(sample)
+                    sample_idx += 1
 
     print(f"Total generated: {len(all_results)}")
     save_jsonl_splits(
