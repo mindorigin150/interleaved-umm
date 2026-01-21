@@ -221,7 +221,6 @@ class Task1Generator:
             "category": self.cat_name,
             "sequence": seq_name,
             "question": question,
-            "options": options_meta,
             "images": images_dict, # 包含 start, options, 和所有的 reasoning_images
             "task_info": {
                 "start_frame": start_idx,
@@ -229,6 +228,7 @@ class Task1Generator:
                 "angle_degrees": angle_deg,
                 "direction": direction_str,
                 "correct_label": correct_label,
+                "options_mate": options_meta
             },
             "chain": chain,
             # gt_answer 字段暂时留空或只放答案，等 Stage 2 再填入完整的 CoT
