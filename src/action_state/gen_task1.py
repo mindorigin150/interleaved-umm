@@ -228,7 +228,7 @@ class Task1Generator:
                 "angle_degrees": angle_deg,
                 "direction": direction_str,
                 "correct_label": correct_label,
-                "options_mate": options_meta
+                "options_meta": options_meta
             },
             "chain": chain,
             # gt_answer 字段暂时留空或只放答案，等 Stage 2 再填入完整的 CoT
