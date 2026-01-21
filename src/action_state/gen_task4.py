@@ -219,13 +219,11 @@ C. Point {options_text["C"]}
 D. Point {options_text["D"]}"""
 
         # ---- 7. 打包结果 ----
-        sample_id = f"task4_{seq_name}_{frame_indices[0]}_{sample_idx}"
-
         return {
-            "id": sample_id,
+            "id": f"task4_{self.cat_name}_{seq_name}_{sample_idx}",
             "task": "keypoint_matching",
+            "category": self.cat_name,
             "sequence": seq_name,
-            "category": self.loader.category,
             "question": question,
             "images": images_dict,
             "oracle_meta": {
@@ -239,8 +237,8 @@ D. Point {options_text["D"]}"""
                 "query_point_source_label": query_source_label,
                 "correct_target_label": correct_target_label,
                 "correct_option": gt_option_label,
-                "chain": chain,
             },
+            "chain": chain,
             "gt_answer": f"<answer>{gt_option_label}</answer>",
             "Final Answer": gt_option_label,
             "Question": question,
