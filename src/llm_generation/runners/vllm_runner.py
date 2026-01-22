@@ -16,7 +16,7 @@ def _run_batch_generation(generator, entries, output_file, batch_size):
     3. 实时写入
     """
     total = len(entries)
-    print(f"[INFO] Processing {total} entries with batch size {batch_size}...")
+    print(f"[INFO] Processing {total} entries with batch size {batch_size}...", flush=True)
     
     # 使用 'a' 追加模式，如果需要覆盖需要手动清空文件
     with open(output_file, 'a', encoding='utf-8') as f:
@@ -25,9 +25,10 @@ def _run_batch_generation(generator, entries, output_file, batch_size):
             batch_entries = entries[i : i + batch_size]
             # 2. 处理
             try:
+                print(f"[DEBUG] Processing batch {i / 64}...", flush=True)
                 batch_results = generator.process_batch(batch_entries)
             except Exception as e:
-                print(f"[DEBUG] Error processing batch {i}: {e}")
+                print(f"[DEBUG] Error processing batch {i}: {e}", flush=True)
             
             # 3. 写入
             for res in batch_results:
