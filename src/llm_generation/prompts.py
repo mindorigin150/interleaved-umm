@@ -26,10 +26,9 @@ You must present your entire analysis as a coherent, multi-turn monologue that r
 
 **Core Physics:**
 - You are orbiting a STATIC object. The object does not spin; YOU move.
-- **Parallax & Environment:** Backgrounds move in the opposite direction of your movement. **Crucially, observe the ground plane: reflections, shadows, and floor textures shift dynamically relative to the camera's position.**
 
 **Crucial Instructions:**
-- **The "Cheat" Mechanism:** You will be guided by the true next view (the target state), but your response must **NEVER** reveal that you saw this image. You must write as if you are deducing the necessary action based on your spatial goals.
+- **The "Cheat" Mechanism:** You will be guided by the true final view (the target state), but your response must **NEVER** reveal that you saw this image. You must write as if you are deducing the necessary action based on your spatial goals.
 - **Standalone Monologue:** DO NOT act as if you are responding to a user or knew the correct answer beforehand. Your initial response, the intermediate steps, and your final conclusion should read like a seamless, continuous stream of consciousness.
 """
 
@@ -37,26 +36,25 @@ You must present your entire analysis as a coherent, multi-turn monologue that r
 TASK1_STEP_GENERATION_PROMPT = """
 **Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
 - **Current Status:** You are at {current_angle_so_far} degrees.
-- **Micro-Goal (The True Next View):** {next_image_content} (This shows the state you MUST reach after this step).
-- **Physics Rule:** {physics_rule}
+- **Target view:** {final_img_abs_path}
 - **Required Action:** Orbit **{step_degrees} degrees {step_direction}**.
 
 **Your Task:**
-Write the reasoning step that justifies taking the Required Action.
+Write the mental instruction to perform this rotation.
 
 **Reasoning Logic (Gap Analysis -> Action Derivation):**
-1.  **Analyze the Gap:** Compare the Previous View (history) with the Micro-Goal (True Next View).
-    - *Internal Thought:* "In the current view, the purple leaf is on the Left. **Also, the floor reflection of the leaf is elongated towards the right.** In the next view (Micro-Goal), the leaf is Center **and the reflection is directly beneath it**."
+1.  **Analyze the Gap:** Compare the Previous View (history) with final view.
+    - *Internal Thought:* "In the current view, the purple leaf is on the Left. **Also, the floor reflection of the leaf is elongated towards the right.** In the final view, the leaf is Center **and the reflection is directly beneath it**."
     - **Constraint:** You MUST mention at least one environmental detail (e.g., ground reflection, shadow position, or background marker) in your comparison.
 2.  **Derive the Action:** Explain what movement is needed to close this gap.
     - *Output:* "To bring the purple leaf to the Center **and align the reflection**, I need the view to shift Left..."
 3.  **Conclude:** State the decision to perform the action.
 
 **Crucial Constraints:**
-- **Act Independent:** Do NOT mention "The provided image" or "The target view". Instead, frame the Micro-Goal as your intention.
+- **Act Independent:** Do NOT mention "The provided image" or "The target view". Instead, frame the target view as your intention.
 - **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move.
 - **Stop** immediately after the decision.
-- DO NOT use <think> tag.
+- DO NOT use <think> tag or THOUGHT tag, output directly.
 - DO NOT write the final answer yet.
 """
 
