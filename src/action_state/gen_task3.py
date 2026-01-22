@@ -162,44 +162,46 @@ class Task3Generator:
         chain = []
         prev_angle = angles[0]
 
-        for step in range(1, len(frame_indices)):
-            # step 是从 1 开始的
-            # delta_angle 是当前 step 与上一步之间的 frame angle 的差
-            current_angle = angles[step]
-            delta_angle = current_angle - prev_angle
-            
-            # reasoning image key
-            image_key = None
-            is_key_frame = None
-            display_label = None
-            
-            # 在这里，step == 2 4 6 8 对应 key frame
-            # 模型需要在推理到这些 step 的时候发现他们对应的是问题中的
-            if step in key_frame_steps:
-                is_key_frame = True
-                display_label = step_to_display_label[step]
-                image_key = f"image_{display_label}"
-            else:
-                is_key_frame = False
-                image_key = f"reasoning_image_{step}"
-                images_dict[image_key] = format_image_path(
-                    frame_infos[step]["path"], self.loader.root_path, self.image_prefix
-                )
+        # 如果 qa 的话直接跳过 cot 构建
+        if not config.get("qa", False):
+            for step in range(1, len(frame_indices)):
+                # step 是从 1 开始的
+                # delta_angle 是当前 step 与上一步之间的 frame angle 的差
+                current_angle = angles[step]
+                delta_angle = current_angle - prev_angle
                 
-            chain_item = {
-                "step_index": step,
-                "action": {
-                    "type": "rotate",
-                    "degrees": abs(delta_angle),
-                    "direction": direction_str,
-                    "total_angle_so_far": abs(prev_angle),
-                },
-                "result_image_key": image_key,
-                "is_key_frame": is_key_frame,
-                "matched_display_label": display_label,
-            }
-            chain.append(chain_item)
-            prev_angle = current_angle
+                # reasoning image key
+                image_key = None
+                is_key_frame = None
+                display_label = None
+                
+                # 在这里，step == 2 4 6 8 对应 key frame
+                # 模型需要在推理到这些 step 的时候发现他们对应的是问题中的
+                if step in key_frame_steps:
+                    is_key_frame = True
+                    display_label = step_to_display_label[step]
+                    image_key = f"image_{display_label}"
+                else:
+                    is_key_frame = False
+                    image_key = f"reasoning_image_{step}"
+                    images_dict[image_key] = format_image_path(
+                        frame_infos[step]["path"], self.loader.root_path, self.image_prefix
+                    )
+                    
+                chain_item = {
+                    "step_index": step,
+                    "action": {
+                        "type": "rotate",
+                        "degrees": abs(delta_angle),
+                        "direction": direction_str,
+                        "total_angle_so_far": abs(prev_angle),
+                    },
+                    "result_image_key": image_key,
+                    "is_key_frame": is_key_frame,
+                    "matched_display_label": display_label,
+                }
+                chain.append(chain_item)
+                prev_angle = current_angle
         
         # 4. 产生问题
         question = random.choice(QUESTION_TEMPLATES).format(
@@ -255,6 +257,9 @@ def main():
     parser.add_argument("--val_ratio", type=float, default=0.1)
     parser.add_argument("--test_ratio", type=float, default=0.1)
     parser.add_argument("--max_items", type=int, default=10000)
+    
+    # qa / cot
+    parser.add_argument("--qa", action='store_true', help="开启--qa 表示只构建qa，不保存推理链")
 
     args = parser.parse_args()
     
@@ -276,7 +281,8 @@ def main():
     config = {
         'min_interval': args.min_interval,
         'max_interval': args.max_interval,
-        'max_angle': args.max_angle
+        'max_angle': args.max_angle,
+        'qa': args.qa
     }
 
     for cat in categories:

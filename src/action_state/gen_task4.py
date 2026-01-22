@@ -85,6 +85,7 @@ class Task4Generator:
         target_labels,
         angles,
         tracks,
+        config,
     ):
         """
         构造单个样本（问题文本 + oracle + 图像 mapping）。
@@ -150,10 +151,12 @@ class Task4Generator:
         images_dict["image_source"] = format_image_path(
             source_img_path, self.loader.root_path, self.image_prefix
         )
-        for idx, path in enumerate(reasoning_img_paths):
-            images_dict[f"reasoning_image_{idx + 1}"] = format_image_path(
-                path, self.loader.root_path, self.image_prefix
-            )
+        # 如果 qa 的话直接跳过 cot 构建
+        if not config.get("qa", False):
+            for idx, path in enumerate(reasoning_img_paths):
+                images_dict[f"reasoning_image_{idx + 1}"] = format_image_path(
+                    path, self.loader.root_path, self.image_prefix
+                )
         images_dict["image_target"] = format_image_path(
             target_img_path, self.loader.root_path, self.image_prefix
         )
@@ -162,31 +165,33 @@ class Task4Generator:
         chain = []
         prev_target_angle = angles[0]
 
-        # 方便根据角度查找最近帧
-        for i in range(1, len(frame_indices)):
-            # target_angle: 当前 frame 相对于起始帧的 angle
-            target_angle = angles[i]
-            # delta_angle: 当前 frame 相对于上一帧的 angle
-            delta_angle = abs(target_angle - prev_target_angle)
-            # q_coord: query 的点在当前 frame 的坐标
-            q_coord = tracks[0, frame_indices[i] - 1, query_track_id].tolist()
-            
-            chain_item = {
-                "step_index": i,
-                "action": {
-                    "type": "rotate",
-                    # 当前相对上一帧的相对角度差
-                    "degrees": delta_angle,
-                    "direction": direction_str,
-                    # 当前帧相对于初始帧的总共角度差
-                    "total_angle_so_far": abs(prev_target_angle),
-                },
-                "query_point_coord": {"x": q_coord[0], "y": q_coord[1]},
-                "result_iamge_key": f"reasoning_image_{i}",
-            }
-            chain.append(chain_item)
-            
-            prev_target_angle = target_angle
+        # 如果 qa 的话直接跳过 cot 构建
+        if not config.get("qa", False):
+            # 方便根据角度查找最近帧
+            for i in range(1, len(frame_indices)):
+                # target_angle: 当前 frame 相对于起始帧的 angle
+                target_angle = angles[i]
+                # delta_angle: 当前 frame 相对于上一帧的 angle
+                delta_angle = abs(target_angle - prev_target_angle)
+                # q_coord: query 的点在当前 frame 的坐标
+                q_coord = tracks[0, frame_indices[i] - 1, query_track_id].tolist()
+                
+                chain_item = {
+                    "step_index": i,
+                    "action": {
+                        "type": "rotate",
+                        # 当前相对上一帧的相对角度差
+                        "degrees": delta_angle,
+                        "direction": direction_str,
+                        # 当前帧相对于初始帧的总共角度差
+                        "total_angle_so_far": abs(prev_target_angle),
+                    },
+                    "query_point_coord": {"x": q_coord[0], "y": q_coord[1]},
+                    "result_iamge_key": f"reasoning_image_{i}",
+                }
+                chain.append(chain_item)
+                
+                prev_target_angle = target_angle
 
         # ---- 5. 构造四个选项 ----
         all_options = target_labels.copy()
@@ -228,7 +233,7 @@ D. Point {options_text["D"]}"""
             "images": images_dict,
             "task_info": {
                 "direction": direction_str,
-                "total_angle": target_angle,
+                "total_angle": abs(angles[-1]),
                 "frame_indices": frame_indices,
                 "point_indices": point_indices,
                 "source_labels": source_labels,
@@ -316,6 +321,11 @@ def main():
     parser.add_argument(
         "--font_size", type=int, default=24, help="画图中标签大小"
     )
+    
+    # qa / cot
+    parser.add_argument(
+        "--qa", action="store_true", help="开启 --qa 不构建推理链"
+    )
 
     # ---- 切分配置 ----
     parser.add_argument("--train_ratio", type=float, default=0.8)
@@ -324,6 +334,8 @@ def main():
     parser.add_argument("--max_items", type=int, default=10000)
 
     args = parser.parse_args()
+    
+    config = {"qa": args.qa}
 
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -489,6 +501,7 @@ def main():
                     target_labels=target_labels,
                     angles=angles,
                     tracks=tracks,
+                    config=config
                 )
 
                 if sample:

@@ -176,33 +176,35 @@ class Task1Generator:
         chain = []
         prev_target_angle = angles[0]
         
-        for i in range(1 ,len(frame_indices)):
-            # 保存当前 frame
-            image_info = reasoning_infos[i - 1]
-            image_key = f"reasoning_image_{i}"
-            images_dict[image_key] = format_image_path(
-                image_info["path"], self.loader.root_path, self.image_prefix
-            )
-            # target_angle: 当前 angle 相对于起始帧的总 angle
-            target_angle = angles[i]
-            # delta_angle: 当前 frame 相对于上一帧的 angle
-            delta_angle = target_angle - prev_target_angle
-            
-            chain_item = {
-                "step_index": i,
-                "action": {
-                    "type": "rotate",
-                    # 当前帧相对于上一帧的角度差
-                    "degrees": abs(delta_angle),
-                    "direction": direction_str,
-                    # 当前帧相对于起始帧的总共角度差
-                    "total_angle_so_far": abs(prev_target_angle)
-                },
-                "result_image_key": image_key,
-                "is_final_step": (i == len(frame_indices) - 1)
-            }
-            chain.append(chain_item)
-            prev_target_angle = target_angle
+        # 如果 config["qa"] 为 True ，直接跳过 cot 构建
+        if not config.get("qa", False):
+            for i in range(1 ,len(frame_indices)):
+                # 保存当前 frame
+                image_info = reasoning_infos[i - 1]
+                image_key = f"reasoning_image_{i}"
+                images_dict[image_key] = format_image_path(
+                    image_info["path"], self.loader.root_path, self.image_prefix
+                )
+                # target_angle: 当前 angle 相对于起始帧的总 angle
+                target_angle = angles[i]
+                # delta_angle: 当前 frame 相对于上一帧的 angle
+                delta_angle = target_angle - prev_target_angle
+                
+                chain_item = {
+                    "step_index": i,
+                    "action": {
+                        "type": "rotate",
+                        # 当前帧相对于上一帧的角度差
+                        "degrees": abs(delta_angle),
+                        "direction": direction_str,
+                        # 当前帧相对于起始帧的总共角度差
+                        "total_angle_so_far": abs(prev_target_angle)
+                    },
+                    "result_image_key": image_key,
+                    "is_final_step": (i == len(frame_indices) - 1)
+                }
+                chain.append(chain_item)
+                prev_target_angle = target_angle
 
         # ------------------------------------------------------------------
         # 4. 生成 Prompt
@@ -263,6 +265,9 @@ def main():
     parser.add_argument("--val_ratio", type=float, default=0.1)
     parser.add_argument("--test_ratio", type=float, default=0.1)
     parser.add_argument("--max_items", type=int, default=10000)
+    
+    # qa / cot
+    parser.add_argument("--qa", action='store_true', help="是否只做qa，即不存 cot 内容")
 
     args = parser.parse_args()
     
@@ -284,6 +289,7 @@ def main():
         "min_interval_for_reasoning": args.min_interval_for_reasoning,
         "max_interval_for_reasoning": args.max_interval_for_reasoning,
         "min_interval_for_options": args.min_interval_for_options,
+        "qa": args.qa,
     }
 
     for cat in categories:
