@@ -179,7 +179,7 @@ class Task4Generator:
                     "degrees": delta_angle,
                     "direction": direction_str,
                     # 当前帧相对于初始帧的总共角度差
-                    "total_angle_so_far": target_angle,
+                    "total_angle_so_far": abs(prev_target_angle),
                 },
                 "query_point_coord": {"x": q_coord[0], "y": q_coord[1]},
                 "result_iamge_key": f"reasoning_image_{i}",

@@ -192,7 +192,7 @@ class Task3Generator:
                     "type": "rotate",
                     "degrees": abs(delta_angle),
                     "direction": direction_str,
-                    "total_angle_so_far": abs(current_angle),
+                    "total_angle_so_far": abs(prev_angle),
                 },
                 "result_image_key": image_key,
                 "is_key_frame": is_key_frame,
