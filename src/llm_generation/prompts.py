@@ -1,5 +1,25 @@
 # src/llm_generation/prompts.py
 
+"""
+system 是 system prompt, question 是原始问题
+假设 len(chain) == 3 ，也就是需要3步推理 + 1步验证
+Step 1: [system, question, step1_prompt] -> THOUGHT 0
+Step 2: [system, question, THOUGHT 0, reason_img_0, step2_prompt] -> THOUGHT 1
+Step 3: [system, question, THOUGHT 0, reason_img_0, THOUGHT 1, reason_img_1, step3_prompt] -> THOUGHT 2
+Verification step: [system, question, THOUGHT 0, reason_img_0, THOUGHT 1, reason_img_1, THOUGHT 2, reason_img_2, final_prompt] -> THOUGHT 3
+CoT: [THOUGHT 0, reason_img_0, THOUGHT 1, reason_img_1, THOUGHT 2, reason_img_2, THOUGHT 3]
+
+
+两种 step prompt 的方式：
+1. 在 step prompt 中让 vlm 模型进行 predict ，也就是执行这个 action 后会看到什么；这实际上是在对后续 image 的 generation 过程进行 text 约束
+但是这实际上并非我们想要的，因为
+    1. 如果 text 出错会误导模型；
+    2. 人类并非先进行 text reasoning ，再根据 text 生成 image ，而是直接预测 action 后的下一个 state
+2. 在 step prompt 中只让 vlm 模型 predict 下一个 action 但是禁止它想象/描述下一个 state ，最终 umm 模型需要学会只根据 action 和当前 image 输出预测下一个 output image
+
+可以做一组对比试验
+"""
+
 TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning.
 Your task is to perform a mental rotation of a camera around a static object.
 You must present your entire analysis as a coherent, multi-turn monologue that reads as a single, independent thought process.
