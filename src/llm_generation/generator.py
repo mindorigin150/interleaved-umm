@@ -1,7 +1,7 @@
 import os
 import re
 import logging
-from tqdm import tqdm
+import time
 from tenacity import retry, stop_after_attempt, wait_random_exponential
 from src.utils.image_utils import parse_multimodal_text, parse_multimodal_text_for_vllm
 
@@ -116,6 +116,8 @@ class CoTGenerator:
         results = []
         
         # 1. 初始化状态
+        print(f"[DEBUG] Initializing states...", flush=True)
+        t1 = time.time()
         states = []
         for entry in batch_entries:
             task_type = entry.get('task', '')
@@ -135,11 +137,17 @@ class CoTGenerator:
                 "full_trace": [],
                 "finished": False
             })
+        t2 = time.time()
+        print(f"[DEBUG] Initilization finished. Total time: {t2 - t1}.", flush=True)
+
         # 2. 循环推理 (直到该 batch 所有样本结束)
+        print(f"[DEBUG] Begin inference...", flush=True)
         max_steps = max(s['total_steps'] for s in states) + 2
         
         # 这里不需要 tqdm，或者使用 leave=False 防止刷屏
-        for _ in range(max_steps):
+        for step in range(max_steps):
+            print(f"[DEBUG] Step {step} begin...", flush=True)
+            t3 = time.time()
             active_states = [s for s in states if not s['finished']]
             if not active_states:
                 break
@@ -161,13 +169,19 @@ class CoTGenerator:
                 
                 batch_messages_list.append(loaded_messages)
                 batch_metas.append((idx, is_final_step))
+            t4 = time.time()
+            print(f"[DEBUG] Preparing: {t4 - t3}s", flush=True)
             # 调用 LLM
             try:
+                t5 = time.time()
                 responses = self._call_batch(batch_messages_list)
+                t6 = time.time()
+                print(f"[DEBUG] Inference: {t6 - t5}s", flush=True)
             except Exception as e:
                 logger.error(f"Inference error: {e}")
                 responses = ["Error"] * len(batch_messages_list)
             # 更新状态
+            t7 = time.time()
             for (active_idx, is_final), response in zip(batch_metas, responses):
                 s = active_states[active_idx]
                 s['cot_trace'].append(response)
@@ -185,11 +199,16 @@ class CoTGenerator:
                     s['history'].append({"role": "assistant", "content": thought_block})
                     s['current_angle'] = chain_item['action'].get('total_angle_so_far', 0.0)
                     s['step_idx'] += 1
+            t8 = time.time()
+            print(f"[DEBUG] Updating states: {t8 - t7}s", flush=True)
         # 3. 组装结果
         for s in states:
             entry = s['entry']
             entry['Text Reasoning Trace'] = " ".join(s['full_trace'])
             entry['cot'] = s['cot_trace']
             results.append(entry)
+        t9 = time.time()
+        print(f"[DEBUG] Assemblying results: {t9 - t8}s", flush=True)
+        print(f"[DEBUG] Batch processing finished.", flush=True)
             
         return results

@@ -92,7 +92,7 @@ class VLLMClient:
         outputs = self.llm.generate(
             inputs,
             sampling_params,
-            use_tqdm=False 
+            use_tqdm=True 
         )
         # 4. 提取结果
         return [output.outputs[0].text for output in outputs]
