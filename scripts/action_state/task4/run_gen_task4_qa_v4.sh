@@ -23,7 +23,7 @@ mkdir -p "$OUTPUT_DIR"
 # running configs
 IMAGE_PREFIX="data/raw_images_v4"
 # empty string represents all categories
-CATEGORY="book"
+CATEGORY=""
 NUM_SAMPLES=5
 
 NUM_FRAMES=4
