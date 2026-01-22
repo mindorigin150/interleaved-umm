@@ -101,14 +101,14 @@ class CoTGenerator:
         return final_template.format(**params)
 
     @retry(stop=stop_after_attempt(5), wait=wait_random_exponential(min=1, max=30))
-    def _call_batch(self, batch_messages_list):
+    def _call_batch(self, batch_messages_list, verbose=False):
         """
         直接传递 messages 列表给 client。
         batch_messages_list: List[List[Dict]]
         """
-        return self.client.generate_batch(batch_messages_list, temperature=0.7, max_tokens=512)
+        return self.client.generate_batch(batch_messages_list, temperature=0.7, max_tokens=512, verbose=verbose)
 
-    def process_batch(self, batch_entries):
+    def process_batch(self, batch_entries, verbose=False):
         """
         处理一个 batch 的数据
         这里不做 batch slice，相关逻辑在 runner 中，调用此函数之前已经切分好
@@ -116,7 +116,8 @@ class CoTGenerator:
         results = []
         
         # 1. 初始化状态
-        print(f"[DEBUG] Initializing states...", flush=True)
+        if verbose:
+            print(f"[DEBUG] Initializing states...", flush=True)
         t1 = time.time()
         states = []
         for entry in batch_entries:
@@ -138,15 +139,18 @@ class CoTGenerator:
                 "finished": False
             })
         t2 = time.time()
-        print(f"[DEBUG] Initilization finished. Total time: {t2 - t1}.", flush=True)
+        if verbose:
+            print(f"[DEBUG] Initilization finished. Total time: {t2 - t1}.", flush=True)
 
         # 2. 循环推理 (直到该 batch 所有样本结束)
-        print(f"[DEBUG] Begin inference...", flush=True)
+        if verbose:
+            print(f"[DEBUG] Begin inference...", flush=True)
         max_steps = max(s['total_steps'] for s in states) + 2
         
         # 这里不需要 tqdm，或者使用 leave=False 防止刷屏
         for step in range(max_steps):
-            print(f"[DEBUG] Step {step} begin...", flush=True)
+            if verbose:
+                print(f"[DEBUG] Step {step} begin...", flush=True)
             t3 = time.time()
             active_states = [s for s in states if not s['finished']]
             if not active_states:
@@ -170,13 +174,15 @@ class CoTGenerator:
                 batch_messages_list.append(loaded_messages)
                 batch_metas.append((idx, is_final_step))
             t4 = time.time()
-            print(f"[DEBUG] Preparing: {t4 - t3}s", flush=True)
+            if verbose:
+                print(f"[DEBUG] Preparing: {t4 - t3}s", flush=True)
             # 调用 LLM
             try:
                 t5 = time.time()
-                responses = self._call_batch(batch_messages_list)
+                responses = self._call_batch(batch_messages_list, verbose=verbose)
                 t6 = time.time()
-                print(f"[DEBUG] Inference: {t6 - t5}s", flush=True)
+                if verbose:
+                    print(f"[DEBUG] Inference: {t6 - t5}s", flush=True)
             except Exception as e:
                 logger.error(f"Inference error: {e}")
                 responses = ["Error"] * len(batch_messages_list)
@@ -200,7 +206,8 @@ class CoTGenerator:
                     s['current_angle'] = chain_item['action'].get('total_angle_so_far', 0.0)
                     s['step_idx'] += 1
             t8 = time.time()
-            print(f"[DEBUG] Updating states: {t8 - t7}s", flush=True)
+            if verbose:
+                print(f"[DEBUG] Updating states: {t8 - t7}s", flush=True)
         # 3. 组装结果
         for s in states:
             entry = s['entry']
@@ -208,7 +215,8 @@ class CoTGenerator:
             entry['cot'] = s['cot_trace']
             results.append(entry)
         t9 = time.time()
-        print(f"[DEBUG] Assemblying results: {t9 - t8}s", flush=True)
-        print(f"[DEBUG] Batch processing finished.", flush=True)
+        if verbose:
+            print(f"[DEBUG] Assemblying results: {t9 - t8}s", flush=True)
+            print(f"[DEBUG] Batch processing finished.", flush=True)
             
         return results

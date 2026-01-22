@@ -1,12 +1,13 @@
 import os
 import json
+from ray import worker
 from tqdm import tqdm
 from multiprocessing import get_context
 from src.llm_generation.vllm_client import VLLMClient
 from src.llm_generation.generator import CoTGenerator
 from src.utils.io_utils import merge_shards
 
-def _run_batch_generation(generator, entries, output_file, batch_size):
+def _run_batch_generation(generator, entries, output_file, batch_size, verbose=False):
     """
     核心生成逻辑：批处理写入
     
@@ -16,7 +17,8 @@ def _run_batch_generation(generator, entries, output_file, batch_size):
     3. 实时写入
     """
     total = len(entries)
-    print(f"[INFO] Processing {total} entries with batch size {batch_size}...", flush=True)
+    if verbose:
+        print(f"[INFO] Processing {total} entries with batch size {batch_size}...", flush=True)
     
     # 使用 'a' 追加模式，如果需要覆盖需要手动清空文件
     with open(output_file, 'a', encoding='utf-8') as f:
@@ -25,8 +27,9 @@ def _run_batch_generation(generator, entries, output_file, batch_size):
             batch_entries = entries[i : i + batch_size]
             # 2. 处理
             try:
-                print(f"[DEBUG] Processing batch {i / 64}...", flush=True)
-                batch_results = generator.process_batch(batch_entries)
+                if verbose:
+                    print(f"[DEBUG] Processing batch {i / 64}...", flush=True)
+                batch_results = generator.process_batch(batch_entries, verbose)
             except Exception as e:
                 print(f"[DEBUG] Error processing batch {i}: {e}", flush=True)
             
@@ -50,7 +53,7 @@ def _worker_process(worker_id, entries, shard_path, args, cuda_visible_devices):
     generator = CoTGenerator(client, image_root=args.image_root, model_name=args.model)
     
     os.makedirs(os.path.dirname(shard_path), exist_ok=True)
-    _run_batch_generation(generator, entries, shard_path, args.batch_size)
+    _run_batch_generation(generator, entries, shard_path, args.batch_size, verbose=(worker_id == 0))
 
 def run_vllm(args, to_process):
     """vLLM 模式入口：自动判断单进程还是多进程"""
@@ -60,7 +63,7 @@ def run_vllm(args, to_process):
         print(f"🚀 vLLM Single Process: {len(to_process)} entries")
         client = VLLMClient(args.model, args.tp_size, args.gpu_mem)
         generator = CoTGenerator(client, args.image_root, args.model)
-        _run_batch_generation(generator, to_process, args.output_file, args.batch_size)
+        _run_batch_generation(generator, to_process, args.output_file, args.batch_size, verbose=True)
         return
 
     # 2. Data Parallel 模式

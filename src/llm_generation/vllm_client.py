@@ -74,7 +74,7 @@ class VLLMClient:
         )
         return outputs[0].outputs[0].text
 
-    def generate_batch(self, batch_messages: List[List[Dict[str, Any]]], **kwargs) -> List[str]:
+    def generate_batch(self, batch_messages: List[List[Dict[str, Any]]], verbose=False, **kwargs) -> List[str]:
         """
         批量生成接口
         Args:
@@ -92,7 +92,7 @@ class VLLMClient:
         outputs = self.llm.generate(
             inputs,
             sampling_params,
-            use_tqdm=True 
+            use_tqdm=verbose
         )
         # 4. 提取结果
         return [output.outputs[0].text for output in outputs]
