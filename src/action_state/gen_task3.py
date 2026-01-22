@@ -171,6 +171,7 @@ class Task3Generator:
             # reasoning image key
             image_key = None
             is_key_frame = None
+            display_label = None
             
             # 在这里，step == 2 4 6 8 对应 key frame
             # 模型需要在推理到这些 step 的时候发现他们对应的是问题中的
@@ -195,6 +196,7 @@ class Task3Generator:
                 },
                 "result_image_key": image_key,
                 "is_key_frame": is_key_frame,
+                "matched_display_label": display_label,
             }
             chain.append(chain_item)
             prev_angle = current_angle
