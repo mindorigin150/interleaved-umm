@@ -60,6 +60,7 @@ class CoTGenerator:
         step = chain[step_idx]
         final_key = entry['chain'][-1]['result_image_key']
         
+        # TODO: 构建一个 handler，根据不同 task 准备读取输入
         params = {
             "current_angle_so_far": round(current_angle, 2),
             "step_degrees": round(step['action'].get('degrees', 0), 2), # 使用两位小数
@@ -94,6 +95,7 @@ class CoTGenerator:
         meta = entry['task_info']
         final_key = entry['chain'][-1]['result_image_key']
         
+        # TODO: 构建一个 handler，根据不同 task 准备读取输入
         params = {
             "correct_label": meta.get('correct_label', ""),
             "final_img_abs_path": entry['images'].get(final_key, ""),
@@ -110,15 +112,18 @@ class CoTGenerator:
         """
         return self.client.generate_batch(batch_messages_list, temperature=0.7, max_tokens=512)
 
-    def process_batch(self, entries, batch_size=4):
+    def process_batch(self, batch_entries):
+        """
+        处理一个 batch 的数据
+        这里不做 batch slice，相关逻辑在 runner 中，调用此函数之前已经切分好
+        """
         results = []
         
-        # 1. 初始化状态 (只存纯文本/路径)
+        # 1. 初始化状态
         states = []
-        for entry in entries:
+        for entry in batch_entries:
             task_type = entry.get('task', '')
             sys_prompt = self.prompt_config[task_type][0]
-            
             q_content = self._format_content("**Question:\n**" + entry["question"], entry['images'], load_image=False)
             
             states.append({
@@ -134,79 +139,56 @@ class CoTGenerator:
                 "full_trace": [],
                 "finished": False
             })
-
-        # 2. 循环推理
-        max_possible_steps = max(s['total_steps'] for s in states) + 2
+        # 2. 循环推理 (直到该 batch 所有样本结束)
+        max_steps = max(s['total_steps'] for s in states) + 2
         
-        for _ in tqdm(range(max_possible_steps), desc="Reasoning Steps"):
-            active_indices = [i for i, s in enumerate(states) if not s['finished']]
-            if not active_indices:
+        # 这里不需要 tqdm，或者使用 leave=False 防止刷屏
+        for _ in range(max_steps):
+            active_states = [s for s in states if not s['finished']]
+            if not active_states:
                 break
-            
-            for i in range(0, len(active_indices), batch_size):
-                batch_indices = active_indices[i : i + batch_size]
+            batch_messages_list = []
+            batch_metas = [] 
+            for idx, s in enumerate(active_states):
+                is_final_step = s['step_idx'] >= s['total_steps']
                 
-                batch_messages_list = [] # 存放这一批次的 messages 列表
-                batch_metas = [] 
-
-                # --- 核心简化区域 ---
-                for idx in batch_indices:
-                    s = states[idx]
-                    is_final_step = s['step_idx'] >= s['total_steps']
-                    
-                    # A. 构建 Prompt 文本
-                    if is_final_step:
-                        prompt_text = self._build_final_prompt(s['entry'])
-                    else:
-                        prompt_text = self._build_step_prompt(s['entry'], s['step_idx'], s['current_angle'])
-                    
-                    # B. 格式化内容 (字符串)
-                    # 重要：这里的 instruction 实际上并没有留在 history 中！
-                    # step 1: [system, question, step1_prompt]
-                    # step 2: [system, question, cot1, step2_prompt]
-                    new_content_str = self._format_content(prompt_text, s['entry']['images'], load_image=False)
-                    
-                    # C. 组合 Messages (字符串)
-                    temp_messages_str = s['history'] + [{"role": "user", "content": new_content_str}]
-                    
-                    # D. JIT 加载图片 (得到带 PIL 的 Messages)
-                    loaded_messages = self._load_messages_images(temp_messages_str)
-                    
-                    # E. 直接加入列表，不再需要 _prepare_vllm_input
-                    batch_messages_list.append(loaded_messages)
-                    batch_metas.append((idx, is_final_step))
-                # --------------------
-
-                # 调用 LLM
-                try:
-                    responses = self._call_batch(batch_messages_list)
-                except Exception as e:
-                    logger.error(f"Batch inference failed: {e}")
-                    responses = ["Error"] * len(batch_messages_list)
+                # 构建 Prompt
+                if is_final_step:
+                    prompt_text = self._build_final_prompt(s['entry'])
+                else:
+                    prompt_text = self._build_step_prompt(s['entry'], s['step_idx'], s['current_angle'])
                 
-                # 释放内存
-                del batch_messages_list
+                # 格式化 & 加载图片
+                new_content_str = self._format_content(prompt_text, s['entry']['images'], load_image=False)
+                temp_messages_str = s['history'] + [{"role": "user", "content": new_content_str}]
+                loaded_messages = self._load_messages_images(temp_messages_str)
                 
-                # 更新状态
-                for (s_idx, is_final), response in zip(batch_metas, responses):
-                    s = states[s_idx]
-                    s['cot_trace'].append(response)
+                batch_messages_list.append(loaded_messages)
+                batch_metas.append((idx, is_final_step))
+            # 调用 LLM
+            try:
+                responses = self._call_batch(batch_messages_list)
+            except Exception as e:
+                logger.error(f"Inference error: {e}")
+                responses = ["Error"] * len(batch_messages_list)
+            # 更新状态
+            for (active_idx, is_final), response in zip(batch_metas, responses):
+                s = active_states[active_idx]
+                s['cot_trace'].append(response)
+                
+                if is_final:
+                    s['full_trace'].append(f"THOUGHT {s['step_idx']}: {response}")
+                    s['finished'] = True
+                else:
+                    chain_item = s['entry']['chain'][s['step_idx']]
+                    next_key = chain_item['result_image_key']
+                    thought_block = f"THOUGHT {s['step_idx']}: {response}"
                     
-                    if is_final:
-                        s['full_trace'].append(f"THOUGHT {s['step_idx']}: {response}")
-                        s['finished'] = True
-                    else:
-                        chain_item = s['entry']['chain'][s['step_idx']]
-                        next_key = chain_item['result_image_key']
-                        
-                        thought_block = f"THOUGHT {s['step_idx']}: {response}"
-                        s['full_trace'].append(thought_block)
-                        s['full_trace'].append(f"<image_start>[{next_key}]<image_end>")
-                        
-                        s['history'].append({"role": "assistant", "content": thought_block})
-                        s['current_angle'] = chain_item['action'].get('total_angle_so_far', 0.0)
-                        s['step_idx'] += 1
-
+                    s['full_trace'].append(thought_block)
+                    s['full_trace'].append(f"<image_start>[{next_key}]<image_end>")
+                    s['history'].append({"role": "assistant", "content": thought_block})
+                    s['current_angle'] = chain_item['action'].get('total_angle_so_far', 0.0)
+                    s['step_idx'] += 1
         # 3. 组装结果
         for s in states:
             entry = s['entry']

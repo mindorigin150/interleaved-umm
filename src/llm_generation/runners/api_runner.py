@@ -1,0 +1,45 @@
+import asyncio
+import json
+from tqdm import tqdm
+from src.llm_generation.api_client import AIAPIClient
+from src.llm_generation.generator import CoTGenerator
+
+async def _process_api_async(generator, to_process, output_file, concurrency):
+    sem = asyncio.Semaphore(concurrency)
+
+    async def task_wrapper(item, f, pbar):
+        async with sem:
+            try:
+                result = await generator.process_single_entry(item)
+                if result.get('Text Reasoning Trace'):
+                    f.write(json.dumps(result, ensure_ascii=False) + '\n')
+                    f.flush()
+            except Exception as e:
+                print(f"\n❌ Error processing {item.get('id')}: {e}")
+            finally:
+                pbar.update(1)
+
+    print(f"🚀 API Mode: Processing {len(to_process)} entries...")
+    with open(output_file, 'a', encoding='utf-8') as f:
+        with tqdm(total=len(to_process), desc="Generating (API)") as pbar:
+            tasks = [task_wrapper(item, f, pbar) for item in to_process]
+            await asyncio.gather(*tasks)
+
+def run_api(args, to_process):
+    """API 模式入口"""
+    # 处理 URL
+    base_url = args.base_url
+    if base_url and not base_url.endswith("/chat/completions"):
+        base_url = f"{base_url.rstrip('/')}/v1/chat/completions" if "/v1" not in base_url else f"{base_url.rstrip('/')}/chat/completions"
+
+    client = AIAPIClient(
+        api_key=args.api_key,
+        base_url=base_url,
+        concurrency_limit=args.concurrency,
+    )
+    generator = CoTGenerator(client, image_root=args.image_root, model_name=args.model)
+    
+    try:
+        asyncio.run(_process_api_async(generator, to_process, args.output_file, args.concurrency))
+    finally:
+        asyncio.run(client.close())
