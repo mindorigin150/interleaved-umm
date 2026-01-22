@@ -25,7 +25,7 @@ class CoTGenerator:
             "camera_view_ordering": (TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT)
         }
 
-    def _format_content(self, text, img_map, load_image=False):
+    def _format_content(self, text, img_map):
         """仅做路径替换，默认不加载图片"""
         def repl(match):
             rel_path = img_map.get(match.group(1), match.group(1))
@@ -33,12 +33,8 @@ class CoTGenerator:
             return f"<image_start>[{abs_path}]<image_end>"
         
         text_abs = re.sub(r"<image_start>\[(.*?)\]<image_end>", repl, text)
-        
-        if not load_image:
-            return text_abs
-        
-        parser = parse_multimodal_text_for_vllm if self.is_vllm else parse_multimodal_text
-        return parser(text_abs)
+
+        return text_abs
     
     def _load_messages_images(self, messages):
         """JIT加载：将包含路径字符串的 messages 转换为包含 PIL 对象的 messages"""
@@ -124,7 +120,7 @@ class CoTGenerator:
         for entry in batch_entries:
             task_type = entry.get('task', '')
             sys_prompt = self.prompt_config[task_type][0]
-            q_content = self._format_content("**Question:\n**" + entry["question"], entry['images'], load_image=False)
+            q_content = self._format_content("**Question:\n**" + entry["question"], entry['images'])
             
             states.append({
                 "entry": entry,
@@ -159,7 +155,7 @@ class CoTGenerator:
                     prompt_text = self._build_step_prompt(s['entry'], s['step_idx'], s['current_angle'])
                 
                 # 格式化 & 加载图片
-                new_content_str = self._format_content(prompt_text, s['entry']['images'], load_image=False)
+                new_content_str = self._format_content(prompt_text, s['entry']['images'])
                 temp_messages_str = s['history'] + [{"role": "user", "content": new_content_str}]
                 loaded_messages = self._load_messages_images(temp_messages_str)
                 
