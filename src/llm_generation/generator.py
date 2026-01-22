@@ -10,6 +10,11 @@ from src.llm_generation.prompts import (
     TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT,
     TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT
 )
+# 导入 handler
+from .handlers import (
+    CameraViewPredictionHandler,        # task1
+    CameraViewOrderingHandler,          # task3
+)
 
 logger = logging.getLogger(__name__)
 
@@ -20,9 +25,16 @@ class CoTGenerator:
         self.model_name = model_name
         self.is_vllm = "VLLMClient" in client.__class__.__name__
         
+        # 1. 注册 prompt 模板
         self.prompt_config = {
             "camera_view_prediction": (TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT),
             "camera_view_ordering": (TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT)
+        }
+        
+        # 2. 注册 handler
+        self.handlers = {
+            "camera_view_prediction": CameraViewPredictionHandler(),
+            "camera_view_ordering": CameraViewOrderingHandler(),
         }
 
     def _format_content(self, text, img_map):
@@ -52,50 +64,26 @@ class CoTGenerator:
 
     def _build_step_prompt(self, entry, step_idx, current_angle):
         task_type = entry.get('task', '')
-        chain = entry['chain']
-        step = chain[step_idx]
-        final_key = entry['chain'][-1]['result_image_key']
-        
-        # TODO: 构建一个 handler，根据不同 task 准备读取输入
-        params = {
-            "current_angle_so_far": round(current_angle, 2),
-            "step_degrees": round(step['action'].get('degrees', 0), 2), # 使用两位小数
-            "step_direction": step['action'].get('direction', ''),
-            "final_img_abs_path": final_key
-        }
-
-        if task_type == "camera_view_ordering":
-            is_match = False
-            matched_label = None
-            if step_idx > 0 and chain[step_idx-1].get('is_key_frame'):
-                is_match = True
-                matched_label = chain[step_idx-1]['matched_display_label']
-            
-            if is_match:
-                params["match_status_hint"] = f"The view you are looking at RIGHT NOW corresponds to **Candidate Image {matched_label}**. Explicitly identify this match."
-            else:
-                params["match_status_hint"] = "The view you are looking at RIGHT NOW is an intermediate transition. It does NOT match any candidate image."
+        handler = self.handlers.get(task_type)
+        # 使用 handler 解析参数
+        params = handler.get_step_params(entry, step_idx, current_angle)
 
         _, step_template, _ = self.prompt_config[task_type]
         prompt_text = step_template.format(**params)
         
+        # 通用的处理逻辑：把上一阶段的结果 patch 上
         prefix = ""
         if step_idx > 0:
-            prev_key = chain[step_idx-1]['result_image_key']
+            prev_key = entry['chain'][step_idx-1]['result_image_key']
             prefix = f"Here is the result of the previous step: <image_start>[{prev_key}]<image_end>. Proceed to the next step.\n"
             
         return prefix + prompt_text
 
     def _build_final_prompt(self, entry):
         task_type = entry.get('task', '')
-        meta = entry['task_info']
-        final_key = entry['chain'][-1]['result_image_key']
-        
-        # TODO: 构建一个 handler，根据不同 task 准备读取输入
-        params = {
-            "correct_label": meta.get('correct_label', ""),
-            "final_img_abs_path": entry['images'].get(final_key, ""),
-        }
+        handler = self.handlers.get(task_type)
+        # 使用 handler 获取参数
+        params = handler.get_final_params(entry)
         
         _, _, final_template = self.prompt_config[task_type]
         return final_template.format(**params)
