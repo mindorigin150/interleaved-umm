@@ -30,7 +30,7 @@ def _run_batch_generation(generator, entries, output_file, batch_size):
                 print(f"[DEBUG] Error processing batch {i}: {e}")
             
             # 3. 写入
-            for res in batch_entries:
+            for res in batch_results:
                 f.write(json.dumps(res, ensure_ascii=False) + '\n')
             # 4. 强制刷入磁盘
             f.flush()
