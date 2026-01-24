@@ -8,12 +8,15 @@ from src.utils.image_utils import parse_multimodal_text, parse_multimodal_text_f
 # 导入 Prompts
 from src.llm_generation.prompts import (
     TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT,
-    TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT
+    TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT,
+    TASK4_SYSTEM_PROMPT, TASK4_STEP_GENERATION_PROMPT,
+    TASK4_FINAL_VERIFICATION_PROMPT,
 )
 # 导入 handler
 from .handlers import (
     CameraViewPredictionHandler,        # task1
     CameraViewOrderingHandler,          # task3
+    KeyPointsMatchingHandler,           # task4
 )
 
 logger = logging.getLogger(__name__)
@@ -28,13 +31,16 @@ class CoTGenerator:
         # 1. 注册 prompt 模板
         self.prompt_config = {
             "camera_view_prediction": (TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT),
-            "camera_view_ordering": (TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT)
+            "camera_view_ordering": (TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT),
+            "keypoint_matching": (TASK4_SYSTEM_PROMPT,
+            TASK4_STEP_GENERATION_PROMPT, TASK4_FINAL_VERIFICATION_PROMPT),
         }
         
         # 2. 注册 handler
         self.handlers = {
             "camera_view_prediction": CameraViewPredictionHandler(),
             "camera_view_ordering": CameraViewOrderingHandler(),
+            "keypoint_matching": KeyPointsMatchingHandler(),
         }
 
     def _format_content(self, text, img_map):
