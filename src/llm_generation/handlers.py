@@ -3,6 +3,7 @@
 """
 
 from abc import ABC, abstractmethod
+from urllib.request import BaseHandler
 
 class BaseTaskHandler(ABC):
     @abstractmethod
@@ -82,4 +83,36 @@ class CameraViewOrderingHandler(BaseTaskHandler):
             "final_img_abs_path": entry['images'].get(final_key, ""),
             "correct_label": entry.get("Final Answer", ""),
             "match_status_hint": f"The view you are looking at RIGHT NOW corresponds to **Candidate Image {matched_label}**. Explicitly identify this match.",
+        }
+        
+
+class KeyPointsMatchingHandler(BaseHandler):
+    """
+    task4 handler
+    """
+    def get_step_params(self, entry, step_idx, current_angle):
+        chain = entry['chain']
+        step = chain[step_idx]
+        target_view = chain[-1]['result_image_key']
+        
+        params = {
+            "current_angle_so_far": round(current_angle, 2),
+            "step_degrees": round(step['action'].get('degrees', 0), 2),
+            "step_direction": step['action'].get('direction', ''),
+            "target_view": target_view,
+        }
+        
+        return params
+
+    def get_final_params(self, entry):
+        final_source_image = entry['result_image_key']
+        final_target_image = entry['image_target']
+        task_info = entry['task_info']
+        
+        return {
+            "final_source_abs_path": final_source_image,
+            "final_target_abs_path": final_target_image,
+            "query_point_source_label": task_info['query_point_source_label'],
+            "correct_target_label": task_info['correct_target_label'],
+            "correct_option": task_info['correct_option']
         }
