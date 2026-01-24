@@ -20,16 +20,27 @@ CoT: [THOUGHT 0, reason_img_0, THOUGHT 1, reason_img_1, THOUGHT 2, reason_img_2,
 可以做一组对比试验
 """
 
+
+
+
+
 TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning.
-Your task is to perform a mental rotation of a camera around a static object.
+Your goal is to perform a mental rotation of a camera around a static object.
 You must present your entire analysis as a coherent, multi-turn monologue that reads as a single, independent thought process.
 
-**Core Physics:**
-- You are orbiting a STATIC object. The object does not spin; YOU move.
+**The Scenario:**
+- You are orbiting a STATIC object. The object remains fixed; only your perspective changes.
+
+**Environmental Cues:**
+- **Ground Truth:** Pay meticulous attention to the **ground plane**. Reflections, shadows, and floor textures are your primary anchors. Because the object is static, these environmental features shift predictably with your movement and are the key to distinguishing between similar angles.
 
 **Crucial Instructions:**
 - **The "Cheat" Mechanism:** You will be guided by the true final view (the target state), but your response must **NEVER** reveal that you saw this image. You must write as if you are deducing the necessary action based on your spatial goals.
-- **Standalone Monologue:** DO NOT act as if you are responding to a user or knew the correct answer beforehand. Your initial response, the intermediate steps, and your final conclusion should read like a seamless, continuous stream of consciousness.
+
+**Style & Tone Requirements:**
+- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue. 
+- **Linguistic Variety:** Avoid repetitive opening phrases (e.g., do not start every step with "Now I will..."). Use diverse transitions to reflect a natural thought process.
+- **Spatial Logic:** Every movement must be justified by the visual transformation of the scene (e.g., "As the shadow stretches toward the left, it indicates I am moving clockwise").
 """
 
 
@@ -55,7 +66,6 @@ Write the mental instruction to perform this rotation.
 - **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move.
 - **Stop** immediately after the decision.
 - DO NOT use <think> tag or THOUGHT tag, output directly.
-- DO NOT write the final answer yet.
 """
 
 
@@ -92,6 +102,9 @@ Your goal is to reconstruct the precise temporal order of scrambled camera views
 - You are orbiting a STATIC object. The object remains fixed; only your perspective changes.
 - You have four **Candidate Images** (labeled 1, 2, 3, 4) with unknown chronological order.
 - Your journey involves moving step-by-step and identifying when your current perspective aligns with one of these candidates.
+
+**Crucial Instructions:**
+- **The "Cheat" Mechanism:** You will be guided by the true next view (the target state), but your response must **NEVER** reveal that you saw this image. You must write as if you are deducing the necessary action based on your spatial goals.
 
 **Environmental Cues:**
 - **Ground Truth:** Pay meticulous attention to the **ground plane**. Reflections, shadows, and floor textures are your primary anchors. Because the object is static, these environmental features shift predictably with your movement and are the key to distinguishing between similar angles.
@@ -157,58 +170,62 @@ Provide a final synthesis of your orbital journey and state the resulting sequen
 
 
 TASK4_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual keypoint tracking.
-Your task is to track a specific physical point on a static object as the camera orbits around it.
+Your goal is to track a specific physical point on a static object as the camera orbits around it.
 
-**Core Physics & Tracking Rules:**
-- **Static Object:** The object (e.g., a banana) never moves. Only the camera moves in an orbital path.
-- **Physical Persistence:** A labeled point (e.g., Point A) is "anchored" to a specific physical spot on the object's surface. Even as the perspective changes, its position relative to the object's local features (spots, textures, edges, or nearby ArUco markers) remains constant.
+**The Scenario:**
+- You are orbiting a STATIC object. The object remains fixed; only your perspective changes.
+- A labeled point (e.g., Point A) is "anchored" to a specific physical spot on the object's surface. Even as the perspective changes, its position relative to the object's local features (spots, textures, edges, or nearby ArUco markers) remains constant.
+
+**Environmental Cues:**
+- **Ground Truth:** Pay meticulous attention to the **ground plane**. Reflections, shadows, and floor textures are your primary anchors. Because the object is static, these environmental features shift predictably with your movement and are the key to distinguishing between similar angles.
 
 **Crucial Instructions:**
 - **The "Cheat" Mechanism:** You will be shown intermediate frames where points are already labeled (A, B, C...). You must use these labels to "confirm" your tracking, but your monologue must sound like you are deducing the point's location based on visual landmarks (e.g., "Point A stays right next to that dark brown cluster").
 
-- **Standalone Monologue:** Your response must be a continuous stream of consciousness. Do not acknowledge the user or the fact that you are looking at a sequence of images.
+**Style & Tone Requirements:**
+- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue. 
+- **Linguistic Variety:** Avoid repetitive opening phrases (e.g., do not start every step with "Now I will..."). Use diverse transitions to reflect a natural thought process.
+- **Spatial Logic:** Every movement must be justified by the visual transformation of the scene (e.g., "As the shadow stretches toward the left, it indicates I am moving clockwise").
 """
 
 
 TASK4_STEP_GENERATION_PROMPT = """
 **Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
 - **Current Status:** You are at {current_angle_so_far} degrees.
-- **Micro-Goal (The True Next View):** {next_image_content} (This shows the state you MUST reach after this step).
-- **Physics Rule:** {physics_rule}
+- **Target view:** {target_view}
 - **Required Action:** Orbit **{step_degrees} degrees {step_direction}**.
 
 **Your Task:**
 Write the reasoning step that:
 1.  Anchors the current visible points to the object's surface features.
-2.  Justifies the next action based on the gap between Current View and Micro-Goal.
+2.  Justifies the next action based on the gap between Current View and Target View.
 
-**Reasoning Logic (Anchor -> Gap Analysis -> Action):**
+**Reasoning Logic (Anchor -> Gap Analysis -> Action Derivation):**
 1.  **Anchor Current State:** Look at the Current View. Describe the positions of **ALL visible points** relative to the object's surface features.
     - *Internal Thought:* "In this current view, Point A is near the stem, Point B is on the upper curve, and Point C is near the dark spot at the bottom. They form a specific constellation on the surface."
-2.  **Analyze the Gap:** Now, compare the Current View with the Micro-Goal (True Next View). Look for changes in perspective, background, or occlusion.
+2.  **Analyze the Gap:** Now, compare the Current View with the Target View. Look for changes in perspective, background, or occlusion.
     - *Internal Thought:* "I need to reach the target state. **Comparing the two views, I notice the ArUco marker in the background has shifted to the [Left/Right], and the texture near Point A is becoming more visible/occluded.**"
     - **Constraint:** You MUST mention environmental cues (background markers, floor patterns) or perspective shifts to justify the movement.
-3.  **Derive the Action:** Explain what movement is needed to close this gap using the Physics Rule.
+3.  **Derive the Action:** Explain what movement is needed to close this gap.
     - *Output:* "To shift the perspective so that the side features rotate into view... **and the background markers align with the target**, I must orbit..."
 4.  **Conclude:** State the decision to perform the action.
 
 **Crucial Constraints:**
 - **Act Independent:** Do NOT mention "The provided next image...". Frame the Micro-Goal as your intention.
 - **Holistic Tracking:** Do not focus on just one point; ensure the relative positions of all points remain consistent with the object's rigid body.
+- **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move.
 - **Stop** immediately after the decision.
-- DO NOT use <think> tag.
+- DO NOT use <think> tag or THOUGHT tag, output directly.
 """
 
 
 
 TASK4_FINAL_VERIFICATION_PROMPT = """
 **Context:**
-- **Question:** {question}
 - **Final Tracked State (Your Mental Result):** <image_start>[{final_source_abs_path}]<image_end> (This image contains points labeled with **Letters** like A, B, C...).
 - **Candidate Options (Target Image):** <image_start>[{final_target_abs_path}]<image_end> (This image contains points labeled with **Numbers** like 1, 2, 3...).
-- **Correct Match:** 
-{correct_mapping_list} (e.g., Point A corresponds to Number 1...)
-- **Correct Answer:** {correct_answer}
+- **Correct Match:** Point {query_point_source_label} corresponds to Point {correct_target_label}
+- **Correct Answer:** {correct_option}
 
 **Your Task:**
 Write the final conclusion that answers the specific Question based on your tracking.
@@ -224,7 +241,7 @@ Write the final conclusion that answers the specific Question based on your trac
     - *Example:* "The question asks for the correspondent of Point A. Based on the match, the correct option is..."
 
 **Constraints:**
-- No bullet points.
-- Just text conclusion.
+- Use a continuous, narrative paragraph style. No bullet points.
+- Ensure the tone is conclusive and confident.
 - Ensure you explicitly mention why the correct option matches the specific feature of the tracked point.
 """
