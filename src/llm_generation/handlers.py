@@ -105,7 +105,7 @@ class KeyPointsMatchingHandler(BaseHandler):
         return params
 
     def get_final_params(self, entry):
-        final_source_image = entry['result_image_key']
+        final_source_image = entry['chain'][-1]['result_image_key']
         final_target_image = entry['image_target']
         task_info = entry['task_info']
         
