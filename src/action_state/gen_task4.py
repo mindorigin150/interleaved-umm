@@ -187,7 +187,7 @@ class Task4Generator:
                         "total_angle_so_far": abs(prev_target_angle),
                     },
                     "query_point_coord": {"x": q_coord[0], "y": q_coord[1]},
-                    "result_iamge_key": f"reasoning_image_{i}",
+                    "result_image_key": f"reasoning_image_{i}",
                 }
                 chain.append(chain_item)
                 
