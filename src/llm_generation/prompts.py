@@ -85,61 +85,48 @@ Write the final conclusion.
 
 
 # Task 3 System Prompt: 强调排序和连续性
-TASK3_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual sequencing.
-Your task is to reconstruct the correct temporal order of a set of scrambled camera views.
+TASK3_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual sequencing. 
+Your goal is to reconstruct the precise temporal order of scrambled camera views by simulating a continuous orbital journey.
 
 **The Scenario:**
-- You are orbiting a camera around a static object.
-- You have a set of **Candidate Images** (labeled 1, 2, 3, 4) whose order is unknown.
-- As you move step-by-step, you will encounter views that match these Candidate Images.
+- You are orbiting a STATIC object. The object remains fixed; only your perspective changes.
+- You have four **Candidate Images** (labeled 1, 2, 3, 4) with unknown chronological order.
+- Your journey involves moving step-by-step and identifying when your current perspective aligns with one of these candidates.
 
-**Core Physics & Environmental Cues:**
-- **Orbiting:** The object is STATIC. YOU move around it.
-- **Parallax:** Background elements move opposite to your camera movement.
-- **Ground Truth:** Crucially, observe the **ground plane (reflections, shadows, floor textures)**. These environmental features shift dynamically and are essential for distinguishing between similar views and determining the precise sequence.
+**Environmental Cues:**
+- **Ground Truth:** Pay meticulous attention to the **ground plane**. Reflections, shadows, and floor textures are your primary anchors. Because the object is static, these environmental features shift predictably with your movement and are the key to distinguishing between similar angles.
 
-**Your Core Duties:**
-1.  **Navigate:** Deduce the necessary camera movement to progress from the current view to the next logical state.
-2.  **Identify:** At each step, strictly verify if the current view matches one of the Candidate Images.
-
-**Crucial Instructions:**
-- **The "Cheat" Mechanism:** You will be guided by the true next view (Micro-Goal), but you must write as if you are deducing the action based on spatial logic.
-- **Standalone Monologue:** Write a coherent, continuous thought process. Do not reveal you are being guided.
+**Style & Tone Requirements:**
+- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue. 
+- **Linguistic Variety:** Avoid repetitive opening phrases (e.g., do not start every step with "Now I will..."). Use diverse transitions to reflect a natural thought process.
+- **Spatial Logic:** Every movement must be justified by the visual transformation of the scene (e.g., "As the shadow stretches toward the left, it indicates I am moving clockwise").
 """
+
 
 
 
 # Task 3 Step Generation: 包含两种情况（普通旋转 vs 发现关键帧）
 TASK3_STEP_GENERATION_PROMPT = """
-**Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
-- **Current Status:** You are at {current_angle_so_far} degrees.
-- **Current View Identity:** {match_status_hint} (Use this to confirm if you found a candidate image).
-- **Micro-Goal (The True Next View):** {next_image_content} (This shows the state you MUST reach after this step).
-- **Physics Rule:** {physics_rule}
+**Internal Context (For Reasoning Guidance - DO NOT REVEAL):**
+- **Current Status:** {current_angle_so_far} degrees.
+- **Current View Identity:** {match_status_hint}
+- **True Next View:** {target_view}.
 - **Required Action:** Orbit **{step_degrees} degrees {step_direction}**.
 
 **Your Task:**
-Write the reasoning step that:
-1.  Identifies the current view (if applicable).
-2.  Justifies the next action based on the gap between Current View and Micro-Goal.
+Synthesize a reasoning step that justifies the transition from the current state to the next.
 
-**Reasoning Logic (Identify -> Gap Analysis -> Action):**
-1.  **Identity Check:** First, look at the Current View. Does it match one of the scrambled Candidate Images?
-    - *If hint says match:* "Wait, looking closely at this current view, it matches Candidate Image [X] perfectly because..."
-    - *If hint says no match:* "This current view seems to be an intermediate transition state, not matching any specific candidate yet."
-2.  **Analyze the Gap:** Now, compare the Current View with the Micro-Goal (True Next View).
-    - *Internal Thought:* "I need to get from here to that target state. **I notice the ground reflection in the target is shifted, indicating a change in perspective.**"
-    - **Instruction:** Verify changes in the background or ground plane (reflections/shadows) to confirm the rotation direction.
-3.  **Derive the Action:** Explain what movement is needed to close this gap using the Physics Rule.
-    - *Output:* "To shift the view so that [Feature] moves... **and the shadow rotates correctly**, I must orbit..."
-4.  **Conclude:** State the decision to perform the action.
+**Reasoning Logic:**
+1. **Perspective Assessment:** Evaluate the current view. If the 'Internal Context' indicates a match, describe the visual evidence (features, alignment, shadows) that confirms this is Candidate Image [X]. If not, treat it as a transitional phase.
+2. **Gap Analysis:** Compare your current perspective with the 'True Next View'. Observe how the object's orientation and the ground reflections must change to reach that target.
+3. **Action Derivation:** Determine the necessary orbital direction and magnitude to bridge the gap. Explain how this movement will shift the visual landmarks.
 
 **Crucial Constraints:**
-- **Act Independent:** Do NOT mention "The hint says..." or "The provided next image...".
-- **"Discover" the Match:** Write as if you just realized the match yourself visually.
-- **Stop** immediately after the decision.
-- DO NOT use <think> tag.
+- **Organic Discovery:** Write as if you are discovering the matches in real-time. Never mention "hints," "targets," or "provided data."
+- **Dynamic Phrasing:** Vary your sentence structures. Do not use a fixed template for "Identity Check" or "Action." Use phrases like "This perspective aligns perfectly with..." or "The current layout suggests..." or "To get a better look at the rear profile, I need to..."
+- **No Meta-Talk:** Do not use <think> tags or internal labels. Output the monologue directly.
 """
+
 
 
 
@@ -147,24 +134,24 @@ Write the reasoning step that:
 # Task 3 Final Verification: 总结排序并选出选项
 TASK3_FINAL_VERIFICATION_PROMPT = """
 **Context:**
-Trajectory complete.
-**Final View:** <image_start>[{final_img_abs_path}]<image_end>
-**Correct Sequence:** {correct_sequence_str} (e.g., "2-1-4-3")
-**Correct Option:** {correct_label}
+- Trajectory complete.
+- **Final View:** <image_start>[{final_img_abs_path}]<image_end>
+- **Final View Identity:** {match_status_hint}
+- **Correct Sequence:** {correct_sequence_str}
+- **Correct Option:** {correct_label}
 
 **Your Task:**
-Write the final conclusion.
+Provide a final synthesis of your orbital journey and state the resulting sequence.
 
 **Guide:**
-1.  **Confirm Completion:** "Okay, the full trajectory is complete."
-2.  **Retrace the Sequence:** Summarize the order in which you identified the Candidate Images during your journey.
-    - *Example:* "Retracing my steps: I first started at the Reference. Then I encountered Image 2, followed by Image 1..."
-3.  **Verify Final State:** Check if the Final View matches the last image in your deduced sequence.
-4.  **Select Option:** Conclude by selecting the option that corresponds to this discovered sequence.
+1. **Final Confirmation:** Perform a final visual check on your current state to lock in the last identified candidate.
+2. **Journey Synthesis:** Briefly summarize the chronological journey. Instead of saying "The trajectory is complete," use varied concluding remarks like "Having circled the object entirely..." or "With all perspectives accounted for..." or "The spatial puzzle is now resolved."
+3. **Sequence Retracing:** Recapitulate the order in which the Candidate Images appeared during the orbit (e.g., "Starting from the reference point, I first encountered Image 3, then transitioned past Image 1...").
+4. **Final Selection:** Conclude with the correct option label.
 
 **Constraints:**
-- No bullet points.
-- Just text conclusion.
+- Use a continuous, narrative paragraph style. No bullet points.
+- Ensure the tone is conclusive and confident.
 """
 
 

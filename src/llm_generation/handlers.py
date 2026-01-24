@@ -44,12 +44,16 @@ class CameraViewOrderingHandler(BaseTaskHandler):
     def get_step_params(self, entry, step_idx, current_angle):
         chain = entry['chain']
         step = chain[step_idx]
+        if step['is_key_frame'] is True:
+            target_view = step['result_image_key']
+        else:
+            target_view = chain[step_idx + 1]['result_image_key']
         
         params = {
             "current_angle_so_far": round(current_angle, 2),
             "step_degrees": round(step['action'].get('degrees', 0), 2),
             "step_direction": step['action'].get('direction', ''),
-            "final_img_abs_path": chain[-1]['result_image_key']
+            "target_view": target_view,
         }
 
         # Task 3 特有的 Match Status 逻辑
@@ -69,7 +73,13 @@ class CameraViewOrderingHandler(BaseTaskHandler):
     def get_final_params(self, entry):
         meta = entry['task_info']
         final_key = entry['chain'][-1]['result_image_key']
+        
+        # 最后一步对应的 label
+        matched_label = entry['chain'][-1]['matched_display_label']
+        
         return {
-            "correct_label": meta.get('correct_label', ""),
+            "correct_sequence_str": meta.get('correct_sequence', ""),
             "final_img_abs_path": entry['images'].get(final_key, ""),
+            "correct_label": entry.get("Final Answer", ""),
+            "match_status_hint": f"The view you are looking at RIGHT NOW corresponds to **Candidate Image {matched_label}**. Explicitly identify this match.",
         }
