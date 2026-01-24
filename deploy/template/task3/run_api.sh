@@ -46,7 +46,7 @@ find "$INPUT_BASE_DIR" -name "*.jsonl" | while read input_file; do
     echo "输出目标: $output_file"
 
     # 3. 执行 Python 脚本
-    python scripts/run_llm_cot_vllm.py \
+    python scripts/run_llm_cot.py \
         --input_file "$input_file" \
         --output_file "$output_file" \
         --image_root "$PROJECT_DIR" \

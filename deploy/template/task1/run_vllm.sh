@@ -49,7 +49,8 @@ find "$INPUT_BASE_DIR" -name "*.jsonl" | while read input_file; do
         --mode "vllm" \
         --model "$MODEL" \
         --tp_size 2 \
-        --gpu_mem 0.9
+        --gpu_mem 0.9 \
+        --dp_size 2
 
 done
 
