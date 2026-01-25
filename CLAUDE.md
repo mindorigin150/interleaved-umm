@@ -26,12 +26,12 @@ Spatial reasoning dataset generation for camera viewpoint prediction and orderin
 
 ```
 src/
-├── action_state/          # Task generation (gen_task1-4.py, utils.py)
+├── task_generation/          # Task generation (gen_task1-4.py, utils.py)
 ├── llm_generation/        # CoT generation (generator.py, api_client.py, vllm_client.py)
 └── utils/                 # Shared utilities (image_utils.py)
 
 scripts/
-├── action_state/          # Generation scripts (task1/, task3/)
+├── task_generation/          # Generation scripts (task1/, task3/)
 ├── run_llm_cot.py         # Unified CoT entry point (API + vLLM)
 ├── run_cleaning.py        # Quality verification
 └── filter/                # Data filtering tools
@@ -66,8 +66,8 @@ CO3D → Task Generation (oracle chains) → LLM CoT Generation → Final JSONL
 
 **Generate Task Metadata:**
 ```bash
-cd scripts/action_state/task1 && bash run_gen_task1_v3.sh
-cd scripts/action_state/task3 && bash run_gen_task3_v3.sh
+cd scripts/task_generation/task1 && bash run_gen_task1_v3.sh
+cd scripts/task_generation/task3 && bash run_gen_task3_v3.sh
 ```
 
 **Generate CoT (Unified Script):**
@@ -88,7 +88,7 @@ det experiment create deploy/local/task1/config.yaml
 
 ## Important Files
 
-- `src/action_state/utils.py`: Core geometry utilities (PCA, angle calculations)
+- `src/task_generation/utils.py`: Core geometry utilities (PCA, angle calculations)
 - `src/llm_generation/generator.py`: CoT orchestration with step-by-step generation
 - `src/llm_generation/api_client.py`: Async API client with semaphore concurrency
 - `scripts/run_llm_cot.py`: Unified entry point (replaces old `run_llm_cot_vllm.py`)

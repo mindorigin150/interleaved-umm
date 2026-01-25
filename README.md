@@ -100,7 +100,7 @@ Download and extract the CO3D dataset, then update paths in generation scripts:
 ```
 interleaved-umm/
 ├── src/
-│   ├── action_state/          # Task generation logic
+│   ├── task_generation/          # Task generation logic
 │   │   ├── gen_task1.py       # Camera view prediction
 │   │   ├── gen_task3.py       # Camera view ordering
 │   │   └── utils.py           # Geometry utilities (PCA, camera poses)
@@ -113,7 +113,7 @@ interleaved-umm/
 │   └── utils/
 │       └── image_utils.py     # Multimodal content parsing
 ├── scripts/
-│   ├── action_state/          # Task generation runners
+│   ├── task_generation/          # Task generation runners
 │   │   ├── task1/            # Task 1 generation scripts
 │   │   └── task3/            # Task 3 generation scripts
 │   ├── run_llm_cot.py        # LLM CoT generation (API)
@@ -143,7 +143,7 @@ interleaved-umm/
 Generate Task 1 samples with oracle reasoning chains:
 
 ```bash
-cd scripts/action_state/task1
+cd scripts/task_generation/task1
 bash run_gen_task1_v3.sh
 ```
 
@@ -191,7 +191,7 @@ det experiment create deploy/local/task1/config.yaml .
 
 **Task 1 (Camera View Prediction)**
 
-Key parameters in `scripts/action_state/task1/run_gen_task1_v3.sh`:
+Key parameters in `scripts/task_generation/task1/run_gen_task1_v3.sh`:
 
 ```bash
 MIN_ANGLE=60.0        # Minimum rotation angle (degrees)
@@ -202,7 +202,7 @@ NUM_SAMPLES=3         # Samples per sequence
 
 **Task 3 (Camera View Ordering)**
 
-Key parameters in `scripts/action_state/task3/run_gen_task3_v3.sh`:
+Key parameters in `scripts/task_generation/task3/run_gen_task3_v3.sh`:
 
 ```bash
 MIN_INTERVAL=15.0     # Minimum per-step rotation
@@ -266,7 +266,7 @@ environment:
 
 ```bash
 # Test on a small subset
-python src/action_state/gen_task1.py \
+python src/task_generation/gen_task1.py \
     --root_path /path/to/co3d \
     --output_dir test_output \
     --category apple \

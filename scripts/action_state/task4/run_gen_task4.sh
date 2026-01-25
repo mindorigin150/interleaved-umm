@@ -76,7 +76,7 @@ DRAW_ARGS=(
 
 
 
-python -m action_state.gen_task4 \
+python -m task_generation.gen_task4 \
     "${PATH_ARGS[@]}" \
     "${DATA_ARGS[@]}" \
     "${SPLIT_ARGS[@]}" \

@@ -1,11 +1,11 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-Source code lives in `src/`: task generators in `action_state`, multimodal CoT tooling in `llm_generation`, and shared helpers in `utils`. CLI entry points are housed in `scripts/`, with task launchers in `scripts/action_state/task{1,3}` and filters under `scripts/filter`. Deployment configs sit in `deploy/local` (ready jobs) and `deploy/template` (custom seeds). Generated artifacts belong in the git-ignored `data/` and `debug/` trees—never commit CO3D assets.
+Source code lives in `src/`: task generators in `task_generation`, multimodal CoT tooling in `llm_generation`, and shared helpers in `utils`. CLI entry points are housed in `scripts/`, with task launchers in `scripts/task_generation/task{1,3}` and filters under `scripts/filter`. Deployment configs sit in `deploy/local` (ready jobs) and `deploy/template` (custom seeds). Generated artifacts belong in the git-ignored `data/` and `debug/` trees—never commit CO3D assets.
 
 ## Build, Test, and Development Commands
 - `pip install -e . && pip install -r requirements.txt` — installs the package plus pinned dependencies.
-- `python scripts/action_state/task1/run_gen_task1_v3.py --config configs/task1.yaml` — sample command for producing Task 1 metadata JSONL files.
+- `python scripts/task_generation/task1/run_gen_task1_v3.py --config configs/task1.yaml` — sample command for producing Task 1 metadata JSONL files.
 - `python scripts/run_llm_cot.py --input_file data/questions/... --model gpt-4o` — invokes OpenAI-compatible inference for chain-of-thought traces.
 - `det experiment create deploy/local/task1/config.yaml .` — schedules large-scale runs on Determined when local GPUs are insufficient.
 

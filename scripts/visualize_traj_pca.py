@@ -2,7 +2,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 from tqdm import tqdm
-from action_state.utils import (
+from task_generation.utils import (
     CO3DDataLoader, 
     get_camera_center, 
     get_view_direction,

@@ -12,7 +12,7 @@ Task Generation (with Oracle Chain) → LLM CoT Generation →
 Final Dataset (JSONL with <think> tags)
 ```
 
-### Stage 1: Data Generation (`src/action_state/`)
+### Stage 1: Data Generation (`src/task_generation/`)
 
 Generates task metadata with oracle reasoning chains from CO3D dataset.
 
@@ -68,7 +68,7 @@ x_cam = x_world @ R + T
   - More robust to category-specific variations
   - Eliminates manual calibration
 
-**Implementation:** See `src/action_state/utils.py:get_sequence_geometry_pca()`
+**Implementation:** See `src/task_generation/utils.py:get_sequence_geometry_pca()`
 
 ### Relative Angles
 
@@ -149,7 +149,7 @@ As of commit `69d8349`, the codebase uses a unified entry script:
 
 ```
 src/
-├── action_state/          # Task generation logic
+├── task_generation/          # Task generation logic
 │   ├── gen_task1.py       # Camera view prediction
 │   ├── gen_task2.py       # Instruction accumulation
 │   ├── gen_task3.py       # View ordering
@@ -165,7 +165,7 @@ src/
     └── image_utils.py     # Image processing
 
 scripts/
-├── action_state/          # Task generation scripts
+├── task_generation/          # Task generation scripts
 │   ├── task1/
 │   └── task3/
 ├── run_llm_cot.py         # Unified CoT generation entry

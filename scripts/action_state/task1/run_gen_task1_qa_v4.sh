@@ -66,7 +66,7 @@ SPLIT_ARGS=(
 
 
 
-python -m action_state.gen_task1 \
+python -m task_generation.gen_task1 \
     "${PATH_ARGS[@]}" \
     "${SAMPLING_ARGS[@]}" \
     "${GEOMETRY_ARGS[@]}" \

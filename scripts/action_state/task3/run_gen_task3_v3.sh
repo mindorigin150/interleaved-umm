@@ -14,7 +14,7 @@ FILTER_PATH="$PROJECT_ROOT/data/filter_log_v4_pca"
 
 mkdir -p "$OUTPUT_DIR"
 
-CODE_PATH="$SRC_DIR/action_state/gen_task3.py"
+CODE_PATH="$SRC_DIR/task_generation/gen_task3.py"
 
 
 

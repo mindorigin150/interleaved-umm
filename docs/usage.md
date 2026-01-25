@@ -10,13 +10,13 @@ Generate task metadata with oracle chains from CO3D dataset:
 
 **Task 1 (Camera View Prediction):**
 ```bash
-cd scripts/action_state/task1
+cd scripts/task_generation/task1
 bash run_gen_task1_v3.sh
 ```
 
 **Task 3 (Camera View Ordering):**
 ```bash
-cd scripts/action_state/task3
+cd scripts/task_generation/task3
 bash run_gen_task3_v3.sh
 ```
 
@@ -115,7 +115,7 @@ det experiment create deploy/local/task1/config.yaml .
 
 ```bash
 # 1. Generate Task 1 metadata
-cd scripts/action_state/task1
+cd scripts/task_generation/task1
 bash run_gen_task1_v3.sh
 
 # 2. Generate CoT reasoning using API

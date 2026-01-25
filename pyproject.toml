@@ -2,7 +2,7 @@
 
 
 [project]
-name = "action_state"
+name = "task_generation"
 version = "0.1.0"
 
 [tool.setuptools.packages.find]

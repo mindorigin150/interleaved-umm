@@ -37,7 +37,7 @@ MAX_ITEMS=50000
 SEED=114514
 
 
-python -m action_state.gen_task3 \
+python -m task_generation.gen_task3 \
     --root_path "$ROOT_PATH" \
     --output_dir "$OUTPUT_DIR" \
     --image_prefix "$IMAGE_PREFIX" \

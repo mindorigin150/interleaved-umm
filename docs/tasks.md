@@ -11,7 +11,7 @@ All tasks share a common scenario:
 
 ## Task 1: Camera View Prediction
 
-**File:** `src/action_state/gen_task1.py`
+**File:** `src/task_generation/gen_task1.py`
 
 **Description:**
 Given an initial view and a rotation instruction, predict what the object looks like from the new viewpoint.
@@ -47,7 +47,7 @@ D. [image_D]
 
 ## Task 2: Camera Instruction Accumulation
 
-**File:** `src/action_state/gen_task2.py`
+**File:** `src/task_generation/gen_task2.py`
 
 **Description:**
 Given an initial view and a **sequence** of rotation instructions, compute the cumulative
@@ -88,7 +88,7 @@ D. [image_D]
 
 ## Task 3: Camera View Ordering
 
-**File:** `src/action_state/gen_task3.py`
+**File:** `src/task_generation/gen_task3.py`
 
 **Description:**
 Given a reference frame and scrambled candidate images, reconstruct the correct temporal
@@ -135,7 +135,7 @@ D. 4, 2, 3, 1
 
 ## Task 4: Cross-viewpoint Keypoint Matching
 
-**File:** `src/action_state/gen_task4.py`
+**File:** `src/task_generation/gen_task4.py`
 
 **Description:**
 Given two views of the same object from different camera angles, identify which point in
@@ -173,22 +173,22 @@ D. Point 4
 
 ## Task Generation Scripts
 
-Each task has corresponding generation scripts in `scripts/action_state/`:
+Each task has corresponding generation scripts in `scripts/task_generation/`:
 
 **Task 1:**
 ```bash
-cd scripts/action_state/task1
+cd scripts/task_generation/task1
 bash run_gen_task1_v3.sh
 ```
 
 **Task 3:**
 ```bash
-cd scripts/action_state/task3
+cd scripts/task_generation/task3
 bash run_gen_task3_v3.sh
 ```
 
 **Note:** Task 2 and Task 4 generation scripts are located at:
-- `scripts/action_state/run_gen_task2.sh`
+- `scripts/task_generation/run_gen_task2.sh`
 - Task 4 scripts follow similar patterns
 
 ## Output Format

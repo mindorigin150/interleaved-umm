@@ -9,8 +9,8 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 import time
 
-# 假设你的 utils 都在 action_state.utils 里
-from action_state.utils import (
+# 假设你的 utils 都在 task_generation.utils 里
+from task_generation.utils import (
     CO3DDataLoader, 
     get_camera_center, 
     get_view_direction,

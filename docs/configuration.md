@@ -192,7 +192,7 @@ Task generation scripts use command-line arguments and constants defined in Pyth
 
 ### Task 1 Configuration
 
-**Script: `scripts/action_state/task1/run_gen_task1_v3.sh`**
+**Script: `scripts/task_generation/task1/run_gen_task1_v3.sh`**
 
 Key parameters passed to `gen_task1.py`:
 - `--category`: CO3D category (e.g., apple, car)
@@ -206,7 +206,7 @@ Key parameters passed to `gen_task1.py`:
 
 **Example:**
 ```bash
-python src/action_state/gen_task1.py \
+python src/task_generation/gen_task1.py \
     --category apple \
     --root_path /data/co3d \
     --output_dir data/questions/task1_metadata_v3 \
@@ -219,7 +219,7 @@ python src/action_state/gen_task1.py \
 
 ### Task 3 Configuration
 
-**Script: `scripts/action_state/task3/run_gen_task3_v3.sh`**
+**Script: `scripts/task_generation/task3/run_gen_task3_v3.sh`**
 
 Key parameters passed to `gen_task3.py`:
 - `--min_interval`: Minimum per-step rotation (default: 15°)
