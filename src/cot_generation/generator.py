@@ -6,7 +6,7 @@ from tenacity import retry, stop_after_attempt, wait_random_exponential
 from src.utils.image_utils import parse_multimodal_text, parse_multimodal_text_for_vllm
 
 # 导入 Prompts
-from src.llm_generation.prompts import (
+from src.cot_generation.prompts import (
     TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT,
     TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT,
     TASK4_SYSTEM_PROMPT, TASK4_STEP_GENERATION_PROMPT,

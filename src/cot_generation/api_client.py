@@ -1,4 +1,4 @@
-# src/llm_generation/api_client.py
+# src/cot_generation/api_client.py
 
 import asyncio
 import requests

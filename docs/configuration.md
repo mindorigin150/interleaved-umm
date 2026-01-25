@@ -279,7 +279,7 @@ Requires local model checkpoint:
 
 ### API Client Settings
 
-**In `src/llm_generation/api_client.py`:**
+**In `src/cot_generation/api_client.py`:**
 
 ```python
 class AIAPIClient:
@@ -296,7 +296,7 @@ class AIAPIClient:
 
 ### vLLM Client Settings
 
-**In `src/llm_generation/vllm_client.py`:**
+**In `src/cot_generation/vllm_client.py`:**
 
 ```python
 class VLLMClient:
@@ -318,7 +318,7 @@ class VLLMClient:
 
 ### Generator Settings
 
-**In `src/llm_generation/generator.py`:**
+**In `src/cot_generation/generator.py`:**
 
 ```python
 # Temperature and max tokens

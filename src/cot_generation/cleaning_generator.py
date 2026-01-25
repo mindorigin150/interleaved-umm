@@ -1,4 +1,4 @@
-# src/llm_generation/cleaning_generator.py
+# src/cot_generation/cleaning_generator.py
 
 import os
 import json

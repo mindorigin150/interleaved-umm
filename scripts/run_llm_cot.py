@@ -7,8 +7,8 @@ load_dotenv()
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 from src.utils.io_utils import load_jsonl, get_processed_ids
-from src.llm_generation.runners.api_runner import run_api
-from src.llm_generation.runners.vllm_runner import run_vllm
+from src.cot_generation.runners.api_runner import run_api
+from src.cot_generation.runners.vllm_runner import run_vllm
 
 def main():
     parser = argparse.ArgumentParser(description="Run LLM CoT Generation")

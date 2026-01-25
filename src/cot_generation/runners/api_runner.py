@@ -1,8 +1,8 @@
 import asyncio
 import json
 from tqdm import tqdm
-from src.llm_generation.api_client import AIAPIClient
-from src.llm_generation.generator import CoTGenerator
+from src.cot_generation.api_client import AIAPIClient
+from src.cot_generation.generator import CoTGenerator
 
 async def _process_api_async(generator, to_process, output_file, concurrency):
     sem = asyncio.Semaphore(concurrency)

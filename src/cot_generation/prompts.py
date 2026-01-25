@@ -1,4 +1,4 @@
-# src/llm_generation/prompts.py
+# src/cot_generation/prompts.py
 
 """
 system 是 system prompt, question 是原始问题

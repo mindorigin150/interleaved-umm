@@ -27,7 +27,7 @@ Spatial reasoning dataset generation for camera viewpoint prediction and orderin
 ```
 src/
 ├── task_generation/          # Task generation (gen_task1-4.py, utils.py)
-├── llm_generation/        # CoT generation (generator.py, api_client.py, vllm_client.py)
+├── cot_generation/        # CoT generation (generator.py, api_client.py, vllm_client.py)
 └── utils/                 # Shared utilities (image_utils.py)
 
 scripts/
@@ -89,8 +89,8 @@ det experiment create deploy/local/task1/config.yaml
 ## Important Files
 
 - `src/task_generation/utils.py`: Core geometry utilities (PCA, angle calculations)
-- `src/llm_generation/generator.py`: CoT orchestration with step-by-step generation
-- `src/llm_generation/api_client.py`: Async API client with semaphore concurrency
+- `src/cot_generation/generator.py`: CoT orchestration with step-by-step generation
+- `src/cot_generation/api_client.py`: Async API client with semaphore concurrency
 - `scripts/run_llm_cot.py`: Unified entry point (replaces old `run_llm_cot_vllm.py`)
 
 

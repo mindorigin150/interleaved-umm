@@ -104,7 +104,7 @@ interleaved-umm/
 │   │   ├── gen_task1.py       # Camera view prediction
 │   │   ├── gen_task3.py       # Camera view ordering
 │   │   └── utils.py           # Geometry utilities (PCA, camera poses)
-│   ├── llm_generation/        # Chain-of-thought generation
+│   ├── cot_generation/        # Chain-of-thought generation
 │   │   ├── generator.py       # CoTGenerator orchestrator
 │   │   ├── prompts.py         # Task-specific prompts
 │   │   ├── api_client.py      # OpenAI-compatible API client

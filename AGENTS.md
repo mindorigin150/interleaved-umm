@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-Source code lives in `src/`: task generators in `task_generation`, multimodal CoT tooling in `llm_generation`, and shared helpers in `utils`. CLI entry points are housed in `scripts/`, with task launchers in `scripts/task_generation/task{1,3}` and filters under `scripts/filter`. Deployment configs sit in `deploy/local` (ready jobs) and `deploy/template` (custom seeds). Generated artifacts belong in the git-ignored `data/` and `debug/` trees—never commit CO3D assets.
+Source code lives in `src/`: task generators in `task_generation`, multimodal CoT tooling in `cot_generation`, and shared helpers in `utils`. CLI entry points are housed in `scripts/`, with task launchers in `scripts/task_generation/task{1,3}` and filters under `scripts/filter`. Deployment configs sit in `deploy/local` (ready jobs) and `deploy/template` (custom seeds). Generated artifacts belong in the git-ignored `data/` and `debug/` trees—never commit CO3D assets.
 
 ## Build, Test, and Development Commands
 - `pip install -e . && pip install -r requirements.txt` — installs the package plus pinned dependencies.
@@ -10,7 +10,7 @@ Source code lives in `src/`: task generators in `task_generation`, multimodal Co
 - `det experiment create deploy/local/task1/config.yaml .` — schedules large-scale runs on Determined when local GPUs are insufficient.
 
 ## Coding Style & Naming Conventions
-Use Python 3.12 with 4-space indentation, PEP 8 naming, and type hints on public helpers. File I/O functions should accept pathlib `Path` objects and log relative output locations. Keep prompts and hyperparameters in dedicated modules (e.g., `src/llm_generation/prompts.py`) rather than embedding them inside runners. Name JSON/JSONL outputs after the dataset split (`data/questions/task1_v3/train/train_001.jsonl`) to keep shards traceable.
+Use Python 3.12 with 4-space indentation, PEP 8 naming, and type hints on public helpers. File I/O functions should accept pathlib `Path` objects and log relative output locations. Keep prompts and hyperparameters in dedicated modules (e.g., `src/cot_generation/prompts.py`) rather than embedding them inside runners. Name JSON/JSONL outputs after the dataset split (`data/questions/task1_v3/train/train_001.jsonl`) to keep shards traceable.
 
 ## Testing Guidelines
 There is no standalone test suite yet, so lean on scripted validation: run `python scripts/run_cleaning.py --input data/questions/task1_v3/train/train_1.jsonl` to sanity-check reasoning traces and `python scripts/filter/filter_sequences.py` to prune corrupt samples. When tweaking geometry utilities, regenerate a small shard (≈5 sequences) and inspect the `debug/` visualizations to confirm camera ordering. Document ad-hoc verification steps in the PR description until automated coverage arrives.

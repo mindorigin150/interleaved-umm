@@ -9,8 +9,8 @@ from pathlib import Path
 # 添加项目根目录到 path
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
-from src.llm_generation.vllm_client import VLLMClient
-from src.llm_generation.cleaning_generator import DataCleaningGenerator
+from src.cot_generation.vllm_client import VLLMClient
+from src.cot_generation.cleaning_generator import DataCleaningGenerator
 
 def scan_dataset(root_dir):
     """

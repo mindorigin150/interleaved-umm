@@ -25,7 +25,7 @@ Generates task metadata with oracle reasoning chains from CO3D dataset.
 
 **Output:** JSONL files with task metadata and oracle chains
 
-### Stage 2: LLM Chain-of-Thought Generation (`src/llm_generation/`)
+### Stage 2: LLM Chain-of-Thought Generation (`src/cot_generation/`)
 
 Converts oracle chains into natural language reasoning with multimodal content.
 
@@ -155,7 +155,7 @@ src/
 │   ├── gen_task3.py       # View ordering
 │   ├── gen_task4.py       # Keypoint matching
 │   └── utils.py           # Geometry utilities
-├── llm_generation/        # CoT generation
+├── cot_generation/        # CoT generation
 │   ├── generator.py       # Main orchestrator
 │   ├── prompts.py         # Task-specific prompts
 │   ├── api_client.py      # Async API client
