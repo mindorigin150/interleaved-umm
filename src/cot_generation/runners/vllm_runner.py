@@ -3,7 +3,7 @@ import json
 from ray import worker
 from tqdm import tqdm
 from multiprocessing import get_context
-from src.cot_generation.vllm_client import VLLMClient
+from src.llm_client.vllm_client import VLLMClient
 from src.cot_generation.generator import CoTGenerator
 from src.utils.io_utils import merge_shards
 

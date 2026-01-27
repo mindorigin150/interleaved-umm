@@ -155,6 +155,9 @@ src/
 │   ├── gen_task3.py       # View ordering
 │   ├── gen_task4.py       # Keypoint matching
 │   └── utils.py           # Geometry utilities
+├── llm_client/            # LLM client
+│   ├── api_client.py      # Async API client
+│   └── vllm_client.py     # vLLM batch client
 ├── cot_generation/        # CoT generation
 │   ├── generator.py       # Main orchestrator
 │   ├── prompts.py         # Task-specific prompts

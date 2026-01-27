@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """
 基于多模态 vLLM 的图像质量筛选模块。
 
@@ -17,7 +19,6 @@
 """
 
 import random
-from __future__ import annotations
 
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -25,7 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from PIL import Image
 
-from src.cot_generation.vllm_client import VLLMClient
+from src.llm_client.vllm_client import VLLMClient
 
 
 PROMPT_INSTRUCTIONS = """
@@ -460,4 +461,3 @@ def run_vllm_issue_detection(
         "per_category": per_category,
         "global_statistics": global_statistics,
     }
-

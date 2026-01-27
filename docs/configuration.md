@@ -296,7 +296,7 @@ class AIAPIClient:
 
 ### vLLM Client Settings
 
-**In `src/cot_generation/vllm_client.py`:**
+**In `src/llm_client/vllm_client.py`:**
 
 ```python
 class VLLMClient:
