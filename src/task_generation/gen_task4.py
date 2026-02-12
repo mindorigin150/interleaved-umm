@@ -73,9 +73,10 @@ def generate_labels():
 # Task4 核心生成器
 # ------------------------------------------------------------
 class Task4Generator:
-    def __init__(self, loader, image_prefix):
+    def __init__(self, loader, image_prefix, data_dir):
         self.loader = loader
         self.image_prefix = image_prefix
+        self.data_dir = data_dir
         self.cat_name = self.loader.category.replace("_", " ")
 
     def generate_sample(
@@ -153,16 +154,16 @@ class Task4Generator:
         )
 
         images_dict["image_source"] = format_image_path(
-            source_img_path, self.loader.root_path, self.image_prefix
+            source_img_path, self.data_dir, self.image_prefix
         )
         # 如果 qa 的话直接跳过 cot 构建
         if not config.get("qa", False):
             for idx, path in enumerate(reasoning_img_paths):
                 images_dict[f"reasoning_image_{idx + 1}"] = format_image_path(
-                    path, self.loader.root_path, self.image_prefix
+                    path, self.data_dir, self.image_prefix
                 )
         images_dict["image_target"] = format_image_path(
-            target_img_path, self.loader.root_path, self.image_prefix
+            target_img_path, self.data_dir, self.image_prefix
         )
 
         # ---- 4. 构建 oracle chain（旋转过程 + query 点坐标）----
@@ -368,7 +369,7 @@ def main():
         if not loader.seq_data:
             continue
 
-        generator = Task4Generator(loader, args.image_prefix)
+        generator = Task4Generator(loader, args.image_prefix, data_dir)
         sequences = loader.get_sequences()
 
         # 过滤 keep.json
