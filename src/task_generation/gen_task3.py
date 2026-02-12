@@ -36,14 +36,6 @@ from .frame_utils import (
     select_frames_by_geometry,
 )
 
-
-# 对于 task3, num_frames 设置为 9
-# 包括 1 初始帧， 4 选项帧， 4 推理帧
-# 其他几个参数见 generate_sample 注释
-NUM_FRAMES = 9
-MIN_INTERVAL = 14
-MAX_INTERVAL = 18
-
 # 问题模板
 QUESTION_TEMPLATES = [
     """The {category} in the initial view <image_start>[problem_image]<image_end> remains **static**. Imagine a camera rotating around this {category} along a continuous path. The direction of rotation is defined from a **top-down bird's-eye view**. The total rotation from the start to the end is less than 180 degrees.
@@ -87,14 +79,16 @@ class Task3Generator:
     def generate_sample(self, seq_name, sample_idx, config):
         # 1. 使用 select frames 获取一系列 frames
         #    [f0, f0.5, f1, f1.5, f2, f2.5, f3, f3.5, f4]
+        #    (min_interval = 15, max_interval = 20)
+        #    或者 [f0, f1, f2, f3, f4]
+        #    (min_interval = 25, max_interval = 45)
         #    其中 f0 是起始帧, f1 2 3 4 是待排序的， f0.5, 1.5, 2.5, 3.5 是推理帧
-        #    设置 min_interval = 15, max_interval = 20
         frame_indices, angles = select_frames_by_geometry(
             seq_name=seq_name,
             loader=self.loader,
-            num_frames=NUM_FRAMES,
-            min_interval=MIN_INTERVAL,
-            max_interval=MAX_INTERVAL,
+            num_frames=config['num_frames'],
+            min_interval=config['min_interval'],
+            max_interval=config['max_interval'],
         )
         
         # target_angle: 最后一帧的 angle
@@ -106,7 +100,10 @@ class Task3Generator:
         
         
         # 2. 处理待排序帧
-        key_frame_steps = [2, 4, 6, 8]
+        if config['num_frames'] == 9:
+            key_frame_steps = [2, 4, 6, 8]
+        elif config['num_frames'] == 5:
+            key_frame_steps = [1, 2, 3, 4]
         # 准备打乱的数据
         to_shuffle = []
         for i, step in enumerate(key_frame_steps):
@@ -246,11 +243,10 @@ def main():
     
     # 几何约束配置
     # min_interval: 相邻两帧之间至少间隔多少度
-    parser.add_argument("--min_interval", type=float, default=15.0) 
+    parser.add_argument("--min_interval", type=float, default=14.0) 
     # max_interval: 相邻两帧之间最大间隔多少度 (防止跨度太大)
-    parser.add_argument("--max_interval", type=float, default=45.0)
-    # max_angle: 整个序列(Ref -> Last)的最大跨度，必须 < 180
-    parser.add_argument("--max_angle", type=float, default=175.0)
+    parser.add_argument("--max_interval", type=float, default=18.0)
+    parser.add_argument("--num_frames", type=int, default=9)
     
     # 切分配置
     parser.add_argument("--train_ratio", type=float, default=0.8)
@@ -281,8 +277,8 @@ def main():
     config = {
         'min_interval': args.min_interval,
         'max_interval': args.max_interval,
-        'max_angle': args.max_angle,
-        'qa': args.qa
+        'qa': args.qa,
+        'num_frames': args.num_frames,
     }
 
     for cat in categories:
