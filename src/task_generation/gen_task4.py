@@ -40,6 +40,7 @@ import torch
 import argparse
 import os
 import json
+import logging
 from tqdm import tqdm
 import numpy as np
 from .visualizer import draw_circle_with_text
@@ -58,6 +59,9 @@ from .frame_utils import (
 # ------------------------------------------------------------
 # 标签生成：一次生成，外部与内部共用
 # ------------------------------------------------------------
+logger = logging.getLogger(__name__)
+
+MAX_OUTER_RETRIES = 10
 def generate_labels():
     s_labels = ["A", "B", "C", "D"]
     t_labels = ["1", "2", "3", "4"]
@@ -414,27 +418,59 @@ def main():
             visibility = data["visibility"]
             all_frames = load_frames_from_directory(images_path)  # list of PIL images
 
-            for sample_idx in range(args.num_samples):
-                # --- Step 1: 按几何约束选帧 ---
-                frame_indices, angles = select_frames_by_geometry(
-                    seq_name=seq,
-                    loader=loader,
-                    num_frames=args.num_frames,
-                    min_interval=args.min_interval,
-                    max_interval=args.max_interval,
-                )
-                if frame_indices is None:
-                    skip_no_frames += 1
-                    continue
+            # 检测已有的 sample 目录，确定起始 sample_idx
+            track_images_dir = os.path.join(seq_path, "track_images")
+            existing_start = 0
+            if os.path.exists(track_images_dir):
+                existing_ids = [
+                    int(d) for d in os.listdir(track_images_dir)
+                    if d.isdigit() and os.path.isdir(os.path.join(track_images_dir, d))
+                ]
+                if existing_ids:
+                    existing_start = max(existing_ids) + 1
 
-                # --- Step 2: 在这些帧上选点 ---
-                points_info = select_points_on_frames(
-                    tracks=tracks,
-                    visibility=visibility,
-                    frame_indices=frame_indices,
-                    num_points=args.num_points,
-                    min_dist=args.min_dist,
-                )
+            for sample_idx in range(existing_start, existing_start + args.num_samples):
+                # --- 外层重试：select_frames + select_points 联合重试 ---
+                frame_indices = None
+                angles = None
+                points_info = None
+
+                for outer_attempt in range(MAX_OUTER_RETRIES):
+                    # --- Step 1: 按几何约束选帧 ---
+                    frame_indices, angles = select_frames_by_geometry(
+                        seq_name=seq,
+                        loader=loader,
+                        num_frames=args.num_frames,
+                        min_interval=args.min_interval,
+                        max_interval=args.max_interval,
+                    )
+                    if frame_indices is None:
+                        skip_no_frames += 1
+                        break
+
+                    # --- Step 2: 在这些帧上选点 ---
+                    points_info = select_points_on_frames(
+                        tracks=tracks,
+                        visibility=visibility,
+                        frame_indices=frame_indices,
+                        num_points=args.num_points,
+                        min_dist=args.min_dist,
+                    )
+                    if points_info is not None:
+                        if outer_attempt > 0:
+                            logger.debug(
+                                f"[{cat} | {seq}] select_points succeeded on outer retry "
+                                f"{outer_attempt+1}/{MAX_OUTER_RETRIES}."
+                            )
+                        break
+
+                    logger.debug(
+                        f"[{cat} | {seq}] select_points failed, "
+                        f"retrying with new frames ({outer_attempt+1}/{MAX_OUTER_RETRIES})..."
+                    )
+
+                if frame_indices is None:
+                    continue
                 if points_info is None:
                     skip_no_points += 1
                     continue
