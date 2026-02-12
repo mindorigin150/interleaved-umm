@@ -92,7 +92,7 @@ class Task1Generator:
         frame_indices, angles = select_frames_by_geometry(
             seq_name=seq_name,
             loader=self.loader,
-            num_frames=NUM_FRAMES,
+            num_frames=config["num_frames"],
             min_interval=config["min_interval_for_reasoning"],
             max_interval=config["max_interval_for_reasoning"],
             max_attempts=MAX_ATTEMPTS
@@ -256,6 +256,7 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     
     # 几何约束配置
+    parser.add_argument("--num_frames", type=int, default=4, help="Number of selected frames")
     parser.add_argument("--min_interval_for_reasoning", type=float, default=15.0, help="推理图片之间最小间距")
     parser.add_argument("--max_interval_for_reasoning", type=float, default=25.0, help="推理图片之间最大间距")
     parser.add_argument("--min_interval_for_options", type=float, default=45.0, help="各个选项图片之间最小间距")
@@ -290,6 +291,7 @@ def main():
         "max_interval_for_reasoning": args.max_interval_for_reasoning,
         "min_interval_for_options": args.min_interval_for_options,
         "qa": args.qa,
+        "num_frames": args.num_frames
     }
 
     for cat in categories:
