@@ -30,6 +30,7 @@ D. <image_start>[image_D]<image_end>
 
 # 在选帧时，最大重试次数
 MAX_ATTEMPTS = 50000
+MAX_OUTER_RETRIES = 50
 # 推理过程中间的帧数，包括 start 和 end
 NUM_FRAMES = 4
 # 干扰项数量
@@ -88,31 +89,49 @@ class Task1Generator:
         self.cat_name = self.loader.category.replace('_', ' ') 
 
     def generate_sample(self, seq_name, sample_idx, config):
-        # 先选正确答案及 cot 的帧
-        frame_indices, angles = select_frames_by_geometry(
-            seq_name=seq_name,
-            loader=self.loader,
-            num_frames=config["num_frames"],
-            min_interval=config["min_interval_for_reasoning"],
-            max_interval=config["max_interval_for_reasoning"],
-            max_attempts=MAX_ATTEMPTS
-        )
-        if frame_indices is None or angles is None:
-            logger.debug(f"[{self.cat_name} | {seq_name}] Failed to select frames by geometry.")
-            return None
+        frame_indices = None
+        angles = None
+        distractor_indices = None
+        distractor_angles = None
 
-        # 产生 distractor
-        distractor_indices, distractor_angles = select_distractor_frames_by_geometry(
-            seq_name=seq_name,
-            loader=self.loader,
-            frame_indices=frame_indices,
-            angles=angles,
-            num_distractors=NUM_DISTRACTORS,
-            min_interval=config["min_interval_for_options"],
-            max_attempts=MAX_ATTEMPTS
-        )
+        for outer_attempt in range(MAX_OUTER_RETRIES):
+            # 先选正确答案及 cot 的帧
+            frame_indices, angles = select_frames_by_geometry(
+                seq_name=seq_name,
+                loader=self.loader,
+                num_frames=config["num_frames"],
+                min_interval=config["min_interval_for_reasoning"],
+                max_interval=config["max_interval_for_reasoning"],
+                max_attempts=MAX_ATTEMPTS
+            )
+            if frame_indices is None or angles is None:
+                logger.debug(f"[{self.cat_name} | {seq_name}] Failed to select frames by geometry.")
+                return None
+
+            # 产生 distractor
+            distractor_indices, distractor_angles = select_distractor_frames_by_geometry(
+                seq_name=seq_name,
+                loader=self.loader,
+                frame_indices=frame_indices,
+                angles=angles,
+                num_distractors=NUM_DISTRACTORS,
+                min_interval=config["min_interval_for_options"],
+                max_attempts=MAX_ATTEMPTS
+            )
+            if distractor_indices is not None and distractor_angles is not None:
+                if outer_attempt > 0:
+                    logger.debug(
+                        f"[{self.cat_name} | {seq_name}] Succeeded on outer retry {outer_attempt+1}/{MAX_OUTER_RETRIES}."
+                    )
+                break
+
+            logger.debug(
+                f"[{self.cat_name} | {seq_name}] Failed to select distractor frames, "
+                f"retrying with new chain ({outer_attempt+1}/{MAX_OUTER_RETRIES})..."
+            )
+
         if distractor_indices is None or distractor_angles is None:
-            logger.debug(f"[{self.cat_name} | {seq_name}] Failed to select distractor frames.")
+            logger.debug(f"[{self.cat_name} | {seq_name}] Failed after {MAX_OUTER_RETRIES} outer retries.")
             return None
             
         # 根据上面的 frame_indices 和 distractors 构建 entry
