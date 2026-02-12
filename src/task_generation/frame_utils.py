@@ -86,6 +86,10 @@ def select_frames_by_geometry(
             return frame_indices, angles
 
     # 全部尝试失败并返回空
+    logger.warning(
+        f"[select_frames] FAILED for seq={seq_name} after {max_attempts} attempts. "
+        f"params: num_frames={num_frames}, min_interval={min_interval}, max_interval={max_interval}"
+    )
     return None, None
 
 
@@ -167,6 +171,10 @@ def select_distractor_frames_by_geometry(
                 return distractor_indices, distractor_angles
         
     # 全部尝试失败返回空
+    logger.warning(
+        f"[select_distractors] FAILED for seq={seq_name} after {max_attempts} attempts. "
+        f"target_angle={angles[-1]:.1f}, candidates={len(candidate_rel_data)}"
+    )
     return None, None
 
 
