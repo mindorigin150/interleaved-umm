@@ -216,6 +216,10 @@ def select_points_on_frames(
     common_visible_indices = torch.where(common_visible_mask)[0].tolist()
 
     if len(common_visible_indices) < num_points:
+        logger.warning(
+            f"[select_points] FAILED: common_visible={len(common_visible_indices)} < num_points={num_points}, "
+            f"frame_indices={frame_indices}"
+        )
         return None
 
     random.shuffle(common_visible_indices)
@@ -242,6 +246,11 @@ def select_points_on_frames(
             chosen_point_ids.append(cand_idx)
 
     if len(chosen_point_ids) < num_points:
+        logger.warning(
+            f"[select_points] FAILED: chosen={len(chosen_point_ids)} < num_points={num_points}, "
+            f"common_visible={len(common_visible_indices)}, min_dist={min_dist}, "
+            f"frame_indices={frame_indices}"
+        )
         return None
 
     # 所有点统一给一种随机颜色
