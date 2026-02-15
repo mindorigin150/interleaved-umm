@@ -3,6 +3,8 @@ from typing import Any, Dict, List
 
 from vllm import LLM, SamplingParams
 
+from .model_configs import get_model_config
+
 logger = logging.getLogger(__name__)
 
 
@@ -23,6 +25,14 @@ class VLLMClient:
         gpu_memory_utilization: float = 0.85,
     ) -> None:
         print(f"正在初始化 vLLM 引擎，模型路径: {model_path} ...")
+        self.model_path = model_path
+        self.model_config = get_model_config(model_path)
+
+        if self.model_config:
+            logger.info(f"Loaded model config for {model_path}: {self.model_config}")
+        else:
+            logger.info(f"No specific config found for {model_path}, using defaults")
+
         self.llm = LLM(
             model=model_path,
             tensor_parallel_size=tensor_parallel_size,
@@ -33,6 +43,38 @@ class VLLMClient:
         )
         self.tokenizer = self.llm.get_tokenizer()
         print("vLLM 引擎初始化完成。")
+
+    def _get_sampling_params(self, **kwargs: Any) -> SamplingParams:
+        """
+        Merge sampling parameters with priority: model_config > defaults.
+
+        Model-specific configs always take precedence over defaults.
+        kwargs are accepted for backward compatibility but model configs override them.
+        """
+        # Start with hardcoded defaults
+        defaults = {
+            "temperature": 0.7,
+            "max_tokens": 512,
+            "top_p": 1.0,
+            "top_k": -1,
+            "repetition_penalty": 1.0,
+            "presence_penalty": 0.0,
+            "frequency_penalty": 0.0,
+        }
+
+        # Merge: defaults < model_config
+        params = defaults.copy()
+        params.update(self.model_config)
+
+        return SamplingParams(
+            temperature=params["temperature"],
+            max_tokens=params["max_tokens"],
+            top_p=params["top_p"],
+            top_k=params["top_k"],
+            repetition_penalty=params["repetition_penalty"],
+            presence_penalty=params["presence_penalty"],
+            frequency_penalty=params["frequency_penalty"],
+        )
 
     def _prepare_single_input(self, messages: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
@@ -85,12 +127,8 @@ class VLLMClient:
             - 注意：当前实现是同步生成后直接返回结果，只是接口保留 async 形式。
         """
         input_data = self._prepare_single_input(messages)
+        sampling_params = self._get_sampling_params(**kwargs)
 
-        sampling_params = SamplingParams(
-            temperature=kwargs.get("temperature", 0.7),
-            max_tokens=kwargs.get("max_tokens", 16384),
-            top_p=kwargs.get("top_p", 1.0),
-        )
         outputs = self.llm.generate(
             input_data,
             sampling_params,
@@ -113,11 +151,8 @@ class VLLMClient:
             kwargs: 额外的采样参数（temperature / max_tokens / top_p 等）。
         """
         inputs = [self._prepare_single_input(msgs) for msgs in batch_messages]
-        sampling_params = SamplingParams(
-            temperature=kwargs.get("temperature", 0.7),
-            max_tokens=kwargs.get("max_tokens", 512),
-            top_p=kwargs.get("top_p", 1.0),
-        )
+        sampling_params = self._get_sampling_params(**kwargs)
+
         outputs = self.llm.generate(
             inputs,
             sampling_params,
