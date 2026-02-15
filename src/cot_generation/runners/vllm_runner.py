@@ -50,7 +50,8 @@ def _worker_process(worker_id, entries, shard_path, args, cuda_visible_devices):
         tensor_parallel_size=args.tp_size,
         gpu_memory_utilization=args.gpu_mem,
     )
-    generator = CoTGenerator(client, image_root=args.image_root, model_name=args.model)
+    generator = CoTGenerator(client, image_root=args.image_root, model_name=args.model,
+                             variant=getattr(args, 'variant', None))
     
     os.makedirs(os.path.dirname(shard_path), exist_ok=True)
     _run_batch_generation(generator, entries, shard_path, args.batch_size, verbose=(worker_id == 0))

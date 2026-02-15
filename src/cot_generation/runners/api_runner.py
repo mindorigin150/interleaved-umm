@@ -37,7 +37,8 @@ def run_api(args, to_process):
         base_url=base_url,
         concurrency_limit=args.concurrency,
     )
-    generator = CoTGenerator(client, image_root=args.image_root, model_name=args.model)
+    generator = CoTGenerator(client, image_root=args.image_root, model_name=args.model,
+                             variant=getattr(args, 'variant', None))
     
     try:
         asyncio.run(_process_api_async(generator, to_process, args.output_file, args.concurrency))

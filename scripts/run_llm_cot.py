@@ -30,6 +30,11 @@ def main():
     parser.add_argument("--batch_size", type=int, default=64)
     parser.add_argument("--dp_size", type=int, default=1, help="Data parallel worker count")
 
+    # Prompt Variant Args
+    parser.add_argument("--variant", type=str, default=None,
+                        choices=["analytical", "concise", "feature_tracking", "elimination", "narrative"],
+                        help="Prompt variant style. None = random per sample.")
+
     args = parser.parse_args()
 
     # 1. 准备数据 (通用逻辑)
