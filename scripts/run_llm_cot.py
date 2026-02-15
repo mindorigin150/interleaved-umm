@@ -39,10 +39,7 @@ def main():
     parser.add_argument("--generator_type", type=str, default="interleaved",
                         choices=["interleaved", "text_only"],
                         help="Generator type: 'interleaved' for multi-turn text-image CoT, "
-                             "'text_only' for single-turn pure text CoT.")
-    parser.add_argument("--no_cheat", action="store_true", default=False,
-                        help="Disable oracle info in text-only prompts. "
-                             "Only effective when --generator_type=text_only. Default: use cheat (oracle info).")
+                             "'text_only' for single-turn pure text CoT with oracle info.")
 
     args = parser.parse_args()
 

@@ -38,25 +38,22 @@ class TextOnlyCoTGenerator:
     Unlike CoTGenerator (interleaved), this generator:
     - Makes ONE LLM call per entry (not multi-turn)
     - Only includes question images (start view + options), no intermediate frames
-    - Produces pure text reasoning output
-    - Supports optional oracle (cheat) information
+    - Produces pure text reasoning output with oracle information
     """
 
-    def __init__(self, client, image_root, model_name="gpt-4o", variant=None, no_cheat=False):
+    def __init__(self, client, image_root, model_name="gpt-4o", variant=None):
         """
         Args:
             client: LLM client (API or vLLM)
             image_root: 图片根目录
             model_name: 模型名
             variant: Reserved for future use (text-only prompt variants)
-            no_cheat: Whether to exclude oracle information from the prompt
         """
         self.client = client
         self.image_root = image_root
         self.model_name = model_name
         self.is_vllm = "VLLMClient" in client.__class__.__name__
         self.variant = variant
-        self.no_cheat = no_cheat
 
         # 注册 handler（复用现有 handler 提取参数）
         self.handlers = {
@@ -153,17 +150,14 @@ class TextOnlyCoTGenerator:
             tuple: (system_prompt, user_prompt_with_images)
         """
         task_type = entry.get('task', '')
-        prompts = get_text_only_prompts(task_type, self.no_cheat)
+        prompts = get_text_only_prompts(task_type)
 
         system_prompt = prompts["system"]
         user_template = prompts["user_template"]
 
-        # Format the user prompt with cheat params if needed
-        if not self.no_cheat:
-            cheat_params = self._get_cheat_params(entry)
-            user_prompt = user_template.format(**cheat_params)
-        else:
-            user_prompt = user_template
+        # Format the user prompt with oracle params
+        cheat_params = self._get_cheat_params(entry)
+        user_prompt = user_template.format(**cheat_params)
 
         # Prepend the question (which contains image placeholders)
         question_text = entry.get("question", "")
@@ -209,16 +203,15 @@ class TextOnlyCoTGenerator:
             )
 
             # Assemble result
-            variant_name = "text_only_no_cheat" if self.no_cheat else "text_only_cheat"
             entry['Text Reasoning Trace'] = response
             entry['cot'] = [response]
-            entry['variant'] = variant_name
+            entry['variant'] = "text_only"
 
         except Exception as e:
             logger.error(f"Error processing entry {entry.get('id', '?')}: {e}")
             entry['Text Reasoning Trace'] = f"Error: {e}"
             entry['cot'] = [f"Error: {e}"]
-            entry['variant'] = "text_only_error"
+            entry['variant'] = "text_only"
 
         return entry
 
@@ -271,11 +264,10 @@ class TextOnlyCoTGenerator:
             responses = [f"Error: {e}"] * len(batch_messages_list)
 
         # 3. Assemble results
-        variant_name = "text_only_no_cheat" if self.no_cheat else "text_only_cheat"
         for entry, response in zip(batch_entries, responses):
             entry['Text Reasoning Trace'] = response
             entry['cot'] = [response]
-            entry['variant'] = variant_name
+            entry['variant'] = "text_only"
             results.append(entry)
 
         t5 = time.time()

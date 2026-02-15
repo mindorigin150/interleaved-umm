@@ -5,12 +5,7 @@ Text-Only CoT Prompts
 
 Text-only CoT generation: the model sees ONLY the question images (starting view + option images),
 with NO intermediate frames. It generates the entire reasoning chain in a single LLM call using
-purely textual spatial reasoning.
-
-Two modes:
-- with_cheat: Oracle information (rotation angles, direction, correct answer) is provided in the prompt.
-  The model uses this to generate a "guided" reasoning chain.
-- no_cheat: No oracle information. The model must reason purely from the visual content.
+purely textual spatial reasoning with oracle information (rotation angles, direction, correct answer).
 
 Reference: VST paper's RT-CoT (Reasoning Trace Chain-of-Thought) approach.
 """
@@ -39,7 +34,7 @@ Your task is to reason about how a camera view changes as it orbits a static obj
 - DO NOT use <think> tags. Output your reasoning directly.
 """
 
-TEXT_ONLY_TASK1_PROMPT_WITH_CHEAT = """
+TEXT_ONLY_TASK1_PROMPT = """
 **Internal Context (DO NOT REVEAL):**
 - **Total Rotation:** {total_rotation_degrees} degrees {rotation_direction}.
 - **Number of Steps:** {num_steps} steps of rotation.
@@ -66,25 +61,6 @@ Look at the question and its images carefully. Then write a complete text-only r
 - Conclude with your answer selection.
 """
 
-TEXT_ONLY_TASK1_PROMPT_NO_CHEAT = """
-**Your Task:**
-Look at the question and its images carefully. Then write a complete text-only reasoning chain that:
-
-1. **Reconstructs the Scene:** From the starting view, describe the object's spatial layout — its orientation, key visible features, ground-plane cues (shadows, reflections, floor patterns), and any background elements.
-
-2. **Simulates the Rotation:** Based on the rotation described in the question, walk through it mentally. For each conceptual step, reason about:
-   - What features would shift and in which direction
-   - What new aspects of the object would become visible
-   - How shadows, reflections, and background elements would change
-   - Use environmental cues to anchor your reasoning
-
-3. **Matches to an Option:** After completing the mental rotation, describe what the final view should look like and compare it against each candidate option. Select the best match and explain why.
-
-**Constraints:**
-- Ground every inference in specific visual evidence from the starting image and option images.
-- Focus on spatial logic — justify each step with visual evidence.
-- Conclude with your answer selection.
-"""
 
 
 # =============================================================================
@@ -110,7 +86,7 @@ Your task is to reconstruct the chronological order of scrambled camera views by
 - DO NOT use <think> tags. Output your reasoning directly.
 """
 
-TEXT_ONLY_TASK3_PROMPT_WITH_CHEAT = """
+TEXT_ONLY_TASK3_PROMPT = """
 **Internal Context (DO NOT REVEAL):**
 - **Total Rotation:** {total_rotation_degrees} degrees {rotation_direction}.
 - **Number of Steps:** {num_steps} steps of rotation.
@@ -139,24 +115,6 @@ Look at the question and its images carefully. Then write a complete text-only r
 - Conclude with the sequence and your answer selection.
 """
 
-TEXT_ONLY_TASK3_PROMPT_NO_CHEAT = """
-**Your Task:**
-Look at the question and its images carefully. Then write a complete text-only reasoning chain that:
-
-1. **Reconstructs the Scene:** From the starting view, describe the object's spatial layout — orientation, visible features, shadows, reflections, floor patterns, and background.
-
-2. **Simulates the Orbital Path:** Based on the rotation described in the question, walk through the orbit mentally. At each stage:
-   - Describe what features would be visible from this angle
-   - Check if the current mental view matches any of the candidate images
-   - When a match is found, explain the visual evidence that confirms it
-   - Continue orbiting to find the next match
-
-3. **Assembles the Sequence:** Compile the chronological order based on when you encountered each candidate image during your mental orbit. Compare against the options and select the best match.
-
-**Constraints:**
-- Ground every match in specific visual evidence from the starting and candidate images.
-- Conclude with the sequence and your answer selection.
-"""
 
 
 # =============================================================================
@@ -183,7 +141,7 @@ Your task is to track labeled keypoints on a static object as the camera perspec
 - DO NOT use <think> tags. Output your reasoning directly.
 """
 
-TEXT_ONLY_TASK4_PROMPT_WITH_CHEAT = """
+TEXT_ONLY_TASK4_PROMPT = """
 **Internal Context (DO NOT REVEAL):**
 - **Total Rotation:** {total_rotation_degrees} degrees {rotation_direction}.
 - **Number of Steps:** {num_steps} steps of rotation.
@@ -212,25 +170,6 @@ Look at the question and its images carefully. Then write a complete text-only r
 - Conclude with your answer.
 """
 
-TEXT_ONLY_TASK4_PROMPT_NO_CHEAT = """
-**Your Task:**
-Look at the question and its images carefully. Then write a complete text-only reasoning chain that:
-
-1. **Anchors Keypoints:** Examine the source image with labeled points (A, B, C...). For each point, describe the specific surface feature it sits on — the texture, edge, color, or nearby landmark that uniquely identifies its physical location.
-
-2. **Simulates the Perspective Change:** Based on the camera movement described in the question, mentally simulate the rotation. Reason about:
-   - How the visible surface area changes
-   - Which features rotate into/out of view
-   - How the relative spatial arrangement of the points transforms
-   - Use environmental cues (shadows, background) to track the rotation
-
-3. **Matches Across Views:** Examine the target image with numbered points (1, 2, 3...). For each numbered point, identify its surface feature and match it to the corresponding lettered point. Answer the specific question.
-
-**Constraints:**
-- Ground every match in specific surface features visible in both views.
-- Conclude with your answer.
-"""
-
 
 # =============================================================================
 #  Prompt Registry: Maps task_type to prompt sets
@@ -239,29 +178,25 @@ Look at the question and its images carefully. Then write a complete text-only r
 TEXT_ONLY_PROMPT_REGISTRY = {
     "camera_view_prediction": {
         "system": TEXT_ONLY_TASK1_SYSTEM_PROMPT,
-        "with_cheat": TEXT_ONLY_TASK1_PROMPT_WITH_CHEAT,
-        "no_cheat": TEXT_ONLY_TASK1_PROMPT_NO_CHEAT,
+        "user_template": TEXT_ONLY_TASK1_PROMPT,
     },
     "camera_view_ordering": {
         "system": TEXT_ONLY_TASK3_SYSTEM_PROMPT,
-        "with_cheat": TEXT_ONLY_TASK3_PROMPT_WITH_CHEAT,
-        "no_cheat": TEXT_ONLY_TASK3_PROMPT_NO_CHEAT,
+        "user_template": TEXT_ONLY_TASK3_PROMPT,
     },
     "keypoint_matching": {
         "system": TEXT_ONLY_TASK4_SYSTEM_PROMPT,
-        "with_cheat": TEXT_ONLY_TASK4_PROMPT_WITH_CHEAT,
-        "no_cheat": TEXT_ONLY_TASK4_PROMPT_NO_CHEAT,
+        "user_template": TEXT_ONLY_TASK4_PROMPT,
     },
 }
 
 
-def get_text_only_prompts(task_type, no_cheat=False):
+def get_text_only_prompts(task_type):
     """
     Get text-only prompt set for a task.
 
     Args:
         task_type: "camera_view_prediction" / "camera_view_ordering" / "keypoint_matching"
-        no_cheat: Whether to exclude oracle information from the prompt
 
     Returns:
         dict: {"system": ..., "user_template": ...}
@@ -270,7 +205,4 @@ def get_text_only_prompts(task_type, no_cheat=False):
     if not prompts:
         raise ValueError(f"Unknown task type for text-only prompts: {task_type}")
 
-    return {
-        "system": prompts["system"],
-        "user_template": prompts["no_cheat"] if no_cheat else prompts["with_cheat"],
-    }
+    return prompts
