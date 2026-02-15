@@ -32,7 +32,7 @@ def main():
 
     # Prompt Variant Args
     parser.add_argument("--variant", type=str, default="analytical",
-                        choices=["analytical", "concise", "feature_tracking", "elimination", "narrative"],
+                        choices=["analytical", "concise", "feature_tracking", "elimination", "narrative", "None"],
                         help="Prompt variant style. None = random per sample.")
 
     # Generator Type Args
@@ -42,6 +42,9 @@ def main():
                              "'text_only' for single-turn pure text CoT with oracle info.")
 
     args = parser.parse_args()
+    
+    if args.variant == "None":
+        args.variant = None
 
     # 1. 准备数据 (通用逻辑)
     os.makedirs(os.path.dirname(args.output_file), exist_ok=True)
