@@ -185,14 +185,10 @@ class CoTGenerator:
             if not active_states:
                 break
 
-            # 按 (temperature, max_tokens) 分组，同一批次内使用相同推理参数
-            param_groups = {}
+            # 准备所有消息（不再按参数分组，统一使用 model_configs.py 中的配置）
+            batch_data = []
             for idx, s in enumerate(active_states):
                 vc = s['variant_config']
-                key = (vc['temperature'], vc['max_tokens'])
-                if key not in param_groups:
-                    param_groups[key] = []
-
                 is_final_step = s['step_idx'] >= s['total_steps']
 
                 # 构建 Prompt
@@ -206,32 +202,31 @@ class CoTGenerator:
                 temp_messages_str = s['history'] + [{"role": "user", "content": new_content_str}]
                 loaded_messages = self._load_messages_images(temp_messages_str)
 
-                param_groups[key].append({
+                batch_data.append({
                     "messages": loaded_messages,
                     "meta": (idx, is_final_step),
                 })
 
             t4 = time.time()
             if verbose:
-                print(f"[DEBUG] Preparing: {t4 - t3}s ({len(param_groups)} param groups)", flush=True)
+                print(f"[DEBUG] Preparing: {t4 - t3}s", flush=True)
 
-            # 按参数组调用 LLM
+            # 统一调用 LLM（使用 model_configs.py 中的配置）
             all_responses = {}  # idx -> response
-            for (temp, max_tok), group in param_groups.items():
-                batch_messages_list = [g["messages"] for g in group]
-                try:
-                    t5 = time.time()
-                    responses = self._call_batch(batch_messages_list, temperature=temp, max_tokens=max_tok, verbose=verbose)
-                    t6 = time.time()
-                    if verbose:
-                        print(f"[DEBUG] Inference (temp={temp}, max_tok={max_tok}, n={len(group)}): {t6 - t5}s", flush=True)
-                except Exception as e:
-                    logger.error(f"Inference error: {e}")
-                    responses = ["Error"] * len(batch_messages_list)
+            batch_messages_list = [d["messages"] for d in batch_data]
+            try:
+                t5 = time.time()
+                responses = self._call_batch(batch_messages_list, verbose=verbose)
+                t6 = time.time()
+                if verbose:
+                    print(f"[DEBUG] Inference (n={len(batch_data)}): {t6 - t5}s", flush=True)
+            except Exception as e:
+                logger.error(f"Inference error: {e}")
+                responses = ["Error"] * len(batch_messages_list)
 
-                for g, response in zip(group, responses):
-                    active_idx, is_final = g["meta"]
-                    all_responses[active_idx] = (is_final, response)
+            for d, response in zip(batch_data, responses):
+                active_idx, is_final = d["meta"]
+                all_responses[active_idx] = (is_final, response)
 
             # 更新状态
             t7 = time.time()
