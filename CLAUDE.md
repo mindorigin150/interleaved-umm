@@ -27,7 +27,7 @@ Spatial reasoning dataset generation for camera viewpoint prediction and orderin
 ```
 src/
 ├── task_generation/          # Task generation (gen_task1-4.py, utils.py)
-├── cot_generation/        # CoT generation (generator.py, api_client.py, vllm_client.py)
+├── cot_generation/        # CoT generation (interleaved_generator.py, api_client.py, vllm_client.py)
 └── utils/                 # Shared utilities (image_utils.py)
 
 scripts/
