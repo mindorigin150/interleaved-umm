@@ -5,7 +5,29 @@ from tqdm import tqdm
 from multiprocessing import get_context
 from src.llm_client.vllm_client import VLLMClient
 from src.cot_generation.interleaved_generator import CoTGenerator
+from src.cot_generation.text_only_generator import TextOnlyCoTGenerator
 from src.utils.io_utils import merge_shards
+
+
+def create_generator(generator_type, client, image_root, model_name, variant=None, no_cheat=False):
+    """
+    Factory function to create the appropriate generator.
+
+    Args:
+        generator_type: "interleaved" or "text_only"
+        client: LLM client
+        image_root: Image root directory
+        model_name: Model name
+        variant: Prompt variant name
+        no_cheat: Whether to exclude oracle info (only for text_only)
+
+    Returns:
+        CoTGenerator or TextOnlyCoTGenerator
+    """
+    if generator_type == "text_only":
+        return TextOnlyCoTGenerator(client, image_root, model_name, variant, no_cheat)
+    else:
+        return CoTGenerator(client, image_root, model_name, variant)
 
 def _run_batch_generation(generator, entries, output_file, batch_size, verbose=False):
     """
@@ -50,9 +72,18 @@ def _worker_process(worker_id, entries, shard_path, args, cuda_visible_devices):
         tensor_parallel_size=args.tp_size,
         gpu_memory_utilization=args.gpu_mem,
     )
-    generator = CoTGenerator(client, image_root=args.image_root, model_name=args.model,
-                             variant=getattr(args, 'variant', None))
-    
+
+    generator_type = getattr(args, 'generator_type', 'interleaved')
+    no_cheat = getattr(args, 'no_cheat', False)
+    generator = create_generator(
+        generator_type=generator_type,
+        client=client,
+        image_root=args.image_root,
+        model_name=args.model,
+        variant=getattr(args, 'variant', None),
+        no_cheat=no_cheat,
+    )
+
     os.makedirs(os.path.dirname(shard_path), exist_ok=True)
     _run_batch_generation(generator, entries, shard_path, args.batch_size, verbose=(worker_id == 0))
 
@@ -63,7 +94,18 @@ def run_vllm(args, to_process):
     if args.dp_size <= 1:
         print(f"🚀 vLLM Single Process: {len(to_process)} entries")
         client = VLLMClient(args.model, args.tp_size, args.gpu_mem)
-        generator = CoTGenerator(client, args.image_root, args.model)
+
+        generator_type = getattr(args, 'generator_type', 'interleaved')
+        no_cheat = getattr(args, 'no_cheat', False)
+        generator = create_generator(
+            generator_type=generator_type,
+            client=client,
+            image_root=args.image_root,
+            model_name=args.model,
+            variant=getattr(args, 'variant', None),
+            no_cheat=no_cheat,
+        )
+
         _run_batch_generation(generator, to_process, args.output_file, args.batch_size, verbose=True)
         return
 
