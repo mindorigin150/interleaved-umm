@@ -31,7 +31,7 @@ def main():
     parser.add_argument("--dp_size", type=int, default=1, help="Data parallel worker count")
 
     # Prompt Variant Args
-    parser.add_argument("--variant", type=str, default=None,
+    parser.add_argument("--variant", type=str, default="analytical",
                         choices=["analytical", "concise", "feature_tracking", "elimination", "narrative"],
                         help="Prompt variant style. None = random per sample.")
 
