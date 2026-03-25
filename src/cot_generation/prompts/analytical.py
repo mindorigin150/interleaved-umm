@@ -1,30 +1,12 @@
-# src/cot_generation/prompts.py
+"""Prompt style: analytical (original)
 
-"""
-system 是 system prompt, question 是原始问题
-假设 len(chain) == 3 ，也就是需要3步推理 + 1步验证
-Step 1: [system, question, step1_prompt] -> THOUGHT 0
-Step 2: [system, question, THOUGHT 0, reason_img_0, step2_prompt] -> THOUGHT 1
-Step 3: [system, question, THOUGHT 0, reason_img_0, THOUGHT 1, reason_img_1, step3_prompt] -> THOUGHT 2
-Verification step: [system, question, THOUGHT 0, reason_img_0, THOUGHT 1, reason_img_1, THOUGHT 2, reason_img_2, final_prompt] -> THOUGHT 3
-CoT: [THOUGHT 0, reason_img_0, THOUGHT 1, reason_img_1, THOUGHT 2, reason_img_2, THOUGHT 3]
-
-
-两种 step prompt 的方式：
-1. 在 step prompt 中让 vlm 模型进行 predict ，也就是执行这个 action 后会看到什么；这实际上是在对后续 image 的 generation 过程进行 text 约束
-但是这实际上并非我们想要的，因为
-    1. 如果 text 出错会误导模型；
-    2. 人类并非先进行 text reasoning ，再根据 text 生成 image ，而是直接预测 action 后的下一个 state
-2. 在 step prompt 中只让 vlm 模型 predict 下一个 action 但是禁止它想象/描述下一个 state ，最终 umm 模型需要学会只根据 action 和当前 image 输出预测下一个 output image
-
-可以做一组对比试验
+Original prompts from prompts.py — detailed, structured reasoning with explicit
+gap analysis, anchor points, and step-by-step derivation.
 """
 
-
-
-
-
-TASK1_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning.
+PROMPTS = {
+    "camera_view_prediction": {
+        "system": """You are an expert in 3D spatial reasoning.
 Your goal is to perform a mental rotation of a camera around a static object.
 You must present your entire analysis as a coherent, multi-turn monologue that reads as a single, independent thought process.
 
@@ -38,13 +20,11 @@ You must present your entire analysis as a coherent, multi-turn monologue that r
 - **The "Cheat" Mechanism:** You will be guided by the true final view (the target state), but your response must **NEVER** reveal that you saw this image. You must write as if you are deducing the necessary action based on your spatial goals.
 
 **Style & Tone Requirements:**
-- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue. 
+- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue.
 - **Linguistic Variety:** Avoid repetitive opening phrases (e.g., do not start every step with "Now I will..."). Use diverse transitions to reflect a natural thought process.
 - **Spatial Logic:** Every movement must be justified by the visual transformation of the scene (e.g., "As the shadow stretches toward the left, it indicates I am moving clockwise").
-"""
-
-
-TASK1_STEP_GENERATION_PROMPT = """
+""",
+        "step": """
 **Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
 - **Current Status:** You are at {current_angle_so_far} degrees.
 - **Target view:** {final_img_abs_path}
@@ -66,10 +46,8 @@ Write the mental instruction to perform this rotation.
 - **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move.
 - **Stop** immediately after the decision.
 - DO NOT use <think> tag or THOUGHT tag, output directly.
-"""
-
-
-TASK1_FINAL_VERIFICATION_PROMPT = """
+""",
+        "final": """
 **Context:**
 Rotation complete.
 **Final Image (Your Mental Visualization):** <image_start>[{final_img_abs_path}]<image_end>
@@ -86,16 +64,10 @@ Write the final conclusion.
 **Constraints:**
 - No bullet points.
 - Just text conclusion.
-"""
-
-
-
-
-
-
-
-# Task 3 System Prompt: 强调排序和连续性
-TASK3_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual sequencing. 
+""",
+    },
+    "camera_view_ordering": {
+        "system": """You are an expert in 3D spatial reasoning and visual sequencing.
 Your goal is to reconstruct the precise temporal order of scrambled camera views by simulating a continuous orbital journey.
 
 **The Scenario:**
@@ -110,16 +82,11 @@ Your goal is to reconstruct the precise temporal order of scrambled camera views
 - **Ground Truth:** Pay meticulous attention to the **ground plane**. Reflections, shadows, and floor textures are your primary anchors. Because the object is static, these environmental features shift predictably with your movement and are the key to distinguishing between similar angles.
 
 **Style & Tone Requirements:**
-- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue. 
+- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue.
 - **Linguistic Variety:** Avoid repetitive opening phrases (e.g., do not start every step with "Now I will..."). Use diverse transitions to reflect a natural thought process.
 - **Spatial Logic:** Every movement must be justified by the visual transformation of the scene (e.g., "As the shadow stretches toward the left, it indicates I am moving clockwise").
-"""
-
-
-
-
-# Task 3 Step Generation: 包含两种情况（普通旋转 vs 发现关键帧）
-TASK3_STEP_GENERATION_PROMPT = """
+""",
+        "step": """
 **Internal Context (For Reasoning Guidance - DO NOT REVEAL):**
 - **Current Status:** {current_angle_so_far} degrees.
 - **Current View Identity:** {match_status_hint}
@@ -138,14 +105,8 @@ Synthesize a reasoning step that justifies the transition from the current state
 - **Organic Discovery:** Write as if you are discovering the matches in real-time. Never mention "hints," "targets," or "provided data."
 - **Dynamic Phrasing:** Vary your sentence structures. Do not use a fixed template for "Identity Check" or "Action." Use phrases like "This perspective aligns perfectly with..." or "The current layout suggests..." or "To get a better look at the rear profile, I need to..."
 - **No Meta-Talk:** Do not use <think> tags or internal labels. Output the monologue directly.
-"""
-
-
-
-
-
-# Task 3 Final Verification: 总结排序并选出选项
-TASK3_FINAL_VERIFICATION_PROMPT = """
+""",
+        "final": """
 **Context:**
 - Trajectory complete.
 - **Final View:** <image_start>[{final_img_abs_path}]<image_end>
@@ -165,11 +126,10 @@ Provide a final synthesis of your orbital journey and state the resulting sequen
 **Constraints:**
 - Use a continuous, narrative paragraph style. No bullet points.
 - Ensure the tone is conclusive and confident.
-"""
-
-
-
-TASK4_SYSTEM_PROMPT = """You are an expert in 3D spatial reasoning and visual keypoint tracking.
+""",
+    },
+    "keypoint_matching": {
+        "system": """You are an expert in 3D spatial reasoning and visual keypoint tracking.
 Your goal is to track a specific physical point on a static object as the camera orbits around it.
 
 **The Scenario:**
@@ -183,13 +143,11 @@ Your goal is to track a specific physical point on a static object as the camera
 - **The "Cheat" Mechanism:** You will be shown intermediate frames where points are already labeled (A, B, C...). You must use these labels to "confirm" your tracking, but your monologue must sound like you are deducing the point's location based on visual landmarks (e.g., "Point A stays right next to that dark brown cluster").
 
 **Style & Tone Requirements:**
-- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue. 
+- **Narrative Flow:** Maintain a professional, analytical, and fluid monologue.
 - **Linguistic Variety:** Avoid repetitive opening phrases (e.g., do not start every step with "Now I will..."). Use diverse transitions to reflect a natural thought process.
 - **Spatial Logic:** Every movement must be justified by the visual transformation of the scene (e.g., "As the shadow stretches toward the left, it indicates I am moving clockwise").
-"""
-
-
-TASK4_STEP_GENERATION_PROMPT = """
+""",
+        "step": """
 **Internal Context (The "Cheat Sheet" - DO NOT REVEAL):**
 - **Current Status:** You are at {current_angle_so_far} degrees.
 - **Target view:** {target_view}
@@ -216,11 +174,8 @@ Write the reasoning step that:
 - **Focus on "Why":** Do not just predict the result. Explain **why** this specific rotation is the only logical move.
 - **Stop** immediately after the decision.
 - DO NOT use <think> tag or THOUGHT tag, output directly.
-"""
-
-
-
-TASK4_FINAL_VERIFICATION_PROMPT = """
+""",
+        "final": """
 **Context:**
 - **Final Tracked State (Your Mental Result):** <image_start>[{final_source_abs_path}]<image_end> (This image contains points labeled with **Letters** like A, B, C...).
 - **Candidate Options (Target Image):** <image_start>[{final_target_abs_path}]<image_end> (This image contains points labeled with **Numbers** like 1, 2, 3...).
@@ -244,4 +199,6 @@ Write the final conclusion that answers the specific Question based on your trac
 - Use a continuous, narrative paragraph style. No bullet points.
 - Ensure the tone is conclusive and confident.
 - Ensure you explicitly mention why the correct option matches the specific feature of the tracked point.
-"""
+""",
+    },
+}

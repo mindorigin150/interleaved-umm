@@ -5,17 +5,8 @@ import time
 from tenacity import retry, stop_after_attempt, wait_random_exponential
 from src.utils.image_utils import parse_multimodal_text, parse_multimodal_text_for_vllm
 
-# 导入 Prompts (保留用于向后兼容)
-from src.cot_generation.prompts import (
-    TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT,
-    TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT,
-    TASK4_SYSTEM_PROMPT, TASK4_STEP_GENERATION_PROMPT,
-    TASK4_FINAL_VERIFICATION_PROMPT,
-)
-# 导入 prompt variants
-from .prompt_variants import get_variant
+from .prompt_loader import get_task_prompts
 
-# 导入 handler
 from .handlers import (
     CameraViewPredictionHandler,        # task1
     CameraViewOrderingHandler,          # task3
@@ -25,31 +16,20 @@ from .handlers import (
 logger = logging.getLogger(__name__)
 
 class CoTGenerator:
-    def __init__(self, client, image_root, model_name="gpt-4o", variant=None):
+    def __init__(self, client, image_root, model_name="gpt-4o", prompt_file="analytical"):
         """
         Args:
             client: LLM client (API or vLLM)
             image_root: 图片根目录
             model_name: 模型名
-            variant: prompt variant 名称。
-                     None = 每条数据随机选一个 variant
-                     "analytical" / "concise" / "feature_tracking" / "elimination" / "narrative" = 固定使用指定 variant
+            prompt_file: prompt 配置文件路径或简写名（如 "analytical", "concise"）
         """
         self.client = client
         self.image_root = image_root
         self.model_name = model_name
         self.is_vllm = "VLLMClient" in client.__class__.__name__
-        self.variant = variant  # None = 随机, 否则固定
+        self.prompt_file = prompt_file
 
-        # 1. 注册 prompt 模板 (保留用于向后兼容，当 variant="analytical" 时等价)
-        self.prompt_config = {
-            "camera_view_prediction": (TASK1_SYSTEM_PROMPT, TASK1_STEP_GENERATION_PROMPT, TASK1_FINAL_VERIFICATION_PROMPT),
-            "camera_view_ordering": (TASK3_SYSTEM_PROMPT, TASK3_STEP_GENERATION_PROMPT, TASK3_FINAL_VERIFICATION_PROMPT),
-            "keypoint_matching": (TASK4_SYSTEM_PROMPT,
-            TASK4_STEP_GENERATION_PROMPT, TASK4_FINAL_VERIFICATION_PROMPT),
-        }
-
-        # 2. 注册 handler
         self.handlers = {
             "camera_view_prediction": CameraViewPredictionHandler(),
             "camera_view_ordering": CameraViewOrderingHandler(),
@@ -62,11 +42,11 @@ class CoTGenerator:
             rel_path = img_map.get(match.group(1), match.group(1))
             abs_path = os.path.join(self.image_root, rel_path)
             return f"<image_start>[{abs_path}]<image_end>"
-        
+
         text_abs = re.sub(r"<image_start>\[(.*?)\]<image_end>", repl, text)
 
         return text_abs
-    
+
     def _load_messages_images(self, messages):
         """JIT加载：将包含路径字符串的 messages 转换为包含 PIL 对象的 messages"""
         loaded_messages = []
@@ -81,17 +61,12 @@ class CoTGenerator:
                 loaded_messages.append(msg)
         return loaded_messages
 
-    def _build_step_prompt(self, entry, step_idx, current_angle, variant_config=None):
+    def _build_step_prompt(self, entry, step_idx, current_angle, prompt_config):
         task_type = entry.get('task', '')
         handler = self.handlers.get(task_type)
-        # 使用 handler 解析参数
         params = handler.get_step_params(entry, step_idx, current_angle)
 
-        # 使用 variant 的 step template，或 fallback 到默认
-        if variant_config:
-            step_template = variant_config["step"]
-        else:
-            _, step_template, _ = self.prompt_config[task_type]
+        step_template = prompt_config["step"]
         prompt_text = step_template.format(**params)
 
         # 通用的处理逻辑：把上一阶段的结果 patch 上
@@ -102,17 +77,12 @@ class CoTGenerator:
 
         return prefix + prompt_text
 
-    def _build_final_prompt(self, entry, variant_config=None):
+    def _build_final_prompt(self, entry, prompt_config):
         task_type = entry.get('task', '')
         handler = self.handlers.get(task_type)
-        # 使用 handler 获取参数
         params = handler.get_final_params(entry)
 
-        # 使用 variant 的 final template，或 fallback 到默认
-        if variant_config:
-            final_template = variant_config["final"]
-        else:
-            _, _, final_template = self.prompt_config[task_type]
+        final_template = prompt_config["final"]
         return final_template.format(**params)
 
     @retry(stop=stop_after_attempt(5), wait=wait_random_exponential(min=1, max=30))
@@ -127,10 +97,6 @@ class CoTGenerator:
         """
         处理一个 batch 的数据
         这里不做 batch slice，相关逻辑在 runner 中，调用此函数之前已经切分好
-
-        每条数据根据 self.variant 决定 prompt 风格：
-        - self.variant = None: 随机选一个 variant
-        - self.variant = "analytical" / "concise" / ...: 固定使用该 variant
         """
         results = []
 
@@ -142,9 +108,8 @@ class CoTGenerator:
         for entry in batch_entries:
             task_type = entry.get('task', '')
 
-            # 为每条数据选择 variant
-            variant_config = get_variant(task_type, self.variant)
-            sys_prompt = variant_config["system"]
+            prompt_config = get_task_prompts(task_type, self.prompt_file)
+            sys_prompt = prompt_config["system"]
 
             q_content = self._format_content("**Question:\n**" + entry["question"], entry['images'])
 
@@ -160,23 +125,18 @@ class CoTGenerator:
                 "cot_trace": [],
                 "full_trace": [],
                 "finished": False,
-                "variant_config": variant_config,  # 该条数据使用的 variant 配置
+                "prompt_config": prompt_config,
             })
         t2 = time.time()
         if verbose:
-            variant_dist = {}
-            for s in states:
-                vn = s['variant_config']['variant_name']
-                variant_dist[vn] = variant_dist.get(vn, 0) + 1
-            print(f"[DEBUG] Initilization finished. Total time: {t2 - t1}.", flush=True)
-            print(f"[DEBUG] Variant distribution: {variant_dist}", flush=True)
+            print(f"[DEBUG] Initialization finished. Total time: {t2 - t1}.", flush=True)
+            print(f"[DEBUG] Prompt file: {self.prompt_file}", flush=True)
 
         # 2. 循环推理 (直到该 batch 所有样本结束)
         if verbose:
             print(f"[DEBUG] Begin inference...", flush=True)
         max_steps = max(s['total_steps'] for s in states) + 2
 
-        # 这里不需要 tqdm，或者使用 leave=False 防止刷屏
         for step in range(max_steps):
             if verbose:
                 print(f"[DEBUG] Step {step} begin...", flush=True)
@@ -185,17 +145,16 @@ class CoTGenerator:
             if not active_states:
                 break
 
-            # 准备所有消息（不再按参数分组，统一使用 model_configs.py 中的配置）
             batch_data = []
             for idx, s in enumerate(active_states):
-                vc = s['variant_config']
+                pc = s['prompt_config']
                 is_final_step = s['step_idx'] >= s['total_steps']
 
                 # 构建 Prompt
                 if is_final_step:
-                    prompt_text = self._build_final_prompt(s['entry'], vc)
+                    prompt_text = self._build_final_prompt(s['entry'], pc)
                 else:
-                    prompt_text = self._build_step_prompt(s['entry'], s['step_idx'], s['current_angle'], vc)
+                    prompt_text = self._build_step_prompt(s['entry'], s['step_idx'], s['current_angle'], pc)
 
                 # 格式化 & 加载图片
                 new_content_str = self._format_content(prompt_text, s['entry']['images'])
@@ -211,7 +170,7 @@ class CoTGenerator:
             if verbose:
                 print(f"[DEBUG] Preparing: {t4 - t3}s", flush=True)
 
-            # 统一调用 LLM（使用 model_configs.py 中的配置）
+            # 统一调用 LLM
             all_responses = {}  # idx -> response
             batch_messages_list = [d["messages"] for d in batch_data]
             try:
@@ -255,11 +214,11 @@ class CoTGenerator:
             entry = s['entry']
             entry['Text Reasoning Trace'] = " ".join(s['full_trace'])
             entry['cot'] = s['cot_trace']
-            entry['variant'] = s['variant_config']['variant_name']  # 记录使用了哪个 variant
+            entry['prompt_name'] = s['prompt_config']['prompt_name']
             results.append(entry)
         t9 = time.time()
         if verbose:
-            print(f"[DEBUG] Assemblying results: {t9 - t8}s", flush=True)
+            print(f"[DEBUG] Assembling results: {t9 - t8}s", flush=True)
             print(f"[DEBUG] Batch processing finished.", flush=True)
 
         return results

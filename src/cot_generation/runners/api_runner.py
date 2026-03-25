@@ -6,7 +6,7 @@ from src.cot_generation.interleaved_generator import CoTGenerator
 from src.cot_generation.text_only_generator import TextOnlyCoTGenerator
 
 
-def create_generator(generator_type, client, image_root, model_name, variant=None):
+def create_generator(generator_type, client, image_root, model_name, prompt_file="analytical"):
     """
     Factory function to create the appropriate generator.
 
@@ -15,15 +15,15 @@ def create_generator(generator_type, client, image_root, model_name, variant=Non
         client: LLM client
         image_root: Image root directory
         model_name: Model name
-        variant: Prompt variant name
+        prompt_file: Prompt config file path or shorthand name
 
     Returns:
         CoTGenerator or TextOnlyCoTGenerator
     """
     if generator_type == "text_only":
-        return TextOnlyCoTGenerator(client, image_root, model_name, variant)
+        return TextOnlyCoTGenerator(client, image_root, model_name)
     else:
-        return CoTGenerator(client, image_root, model_name, variant)
+        return CoTGenerator(client, image_root, model_name, prompt_file)
 
 
 async def _process_api_async(generator, to_process, output_file, concurrency):
@@ -66,7 +66,7 @@ def run_api(args, to_process):
         client=client,
         image_root=args.image_root,
         model_name=args.model,
-        variant=getattr(args, 'variant', None),
+        prompt_file=getattr(args, 'prompt_file', 'analytical'),
     )
 
     try:
