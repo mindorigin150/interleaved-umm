@@ -117,8 +117,8 @@ class CoTGenerator:
                 "entry": entry,
                 "history": [
                     {"role": "system", "content": sys_prompt},
-                    {"role": "user", "content": q_content}
                 ],
+                "initial_question": q_content,
                 "step_idx": 0,
                 "total_steps": len(entry['chain']),
                 "current_angle": 0.0,
@@ -156,14 +156,19 @@ class CoTGenerator:
                 else:
                     prompt_text = self._build_step_prompt(s['entry'], s['step_idx'], s['current_angle'], pc)
 
-                # 格式化 & 加载图片
-                new_content_str = self._format_content(prompt_text, s['entry']['images'])
+                # Step 0: 合并初始问题和 step prompt 为一条 user message
+                if s['step_idx'] == 0 and not is_final_step:
+                    combined = s['initial_question'] + "\n\n" + prompt_text
+                    new_content_str = self._format_content(combined, s['entry']['images'])
+                else:
+                    new_content_str = self._format_content(prompt_text, s['entry']['images'])
                 temp_messages_str = s['history'] + [{"role": "user", "content": new_content_str}]
                 loaded_messages = self._load_messages_images(temp_messages_str)
 
                 batch_data.append({
                     "messages": loaded_messages,
                     "meta": (idx, is_final_step),
+                    "user_content": new_content_str,
                 })
 
             t4 = time.time()
@@ -185,11 +190,11 @@ class CoTGenerator:
 
             for d, response in zip(batch_data, responses):
                 active_idx, is_final = d["meta"]
-                all_responses[active_idx] = (is_final, response)
+                all_responses[active_idx] = (is_final, response, d["user_content"])
 
             # 更新状态
             t7 = time.time()
-            for active_idx, (is_final, response) in all_responses.items():
+            for active_idx, (is_final, response, user_content) in all_responses.items():
                 s = active_states[active_idx]
                 s['cot_trace'].append(response)
 
@@ -203,6 +208,8 @@ class CoTGenerator:
 
                     s['full_trace'].append(thought_block)
                     s['full_trace'].append(f"<image_start>[{next_key}]<image_end>")
+                    # 存入完整 user prompt（含图片+cheat sheet）+ assistant 回复
+                    s['history'].append({"role": "user", "content": user_content})
                     s['history'].append({"role": "assistant", "content": thought_block})
                     s['current_angle'] = chain_item['action'].get('total_angle_so_far', 0.0)
                     s['step_idx'] += 1
