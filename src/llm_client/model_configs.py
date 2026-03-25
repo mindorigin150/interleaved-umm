@@ -37,7 +37,17 @@ MODEL_CONFIGS: Dict[str, Dict[str, Any]] = {
         "max_tokens": 2048,
     },
 
-    # Add more model configurations as needed
+    # Qwen3.5-27B: Thinking mode (default) - hybrid thinking/instruct model
+    # Mode switching: pass enable_thinking=True/False to apply_chat_template
+    "Qwen3.5-27B": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "repetition_penalty": 1.0,
+        "presence_penalty": 1.5,
+        "frequency_penalty": 0.0,
+        "max_tokens": 32768,
+    },
 }
 
 

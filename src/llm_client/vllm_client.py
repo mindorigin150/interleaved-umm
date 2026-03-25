@@ -106,6 +106,7 @@ class VLLMClient:
             parsed_messages,
             tokenize=False,
             add_generation_prompt=True,
+            enable_thinking=False,
         )
 
         multi_modal_data = None
