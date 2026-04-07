@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import Any, Dict, List
 
 from vllm import LLM, SamplingParams
@@ -27,6 +28,7 @@ class VLLMClient:
         print(f"正在初始化 vLLM 引擎，模型路径: {model_path} ...")
         self.model_path = model_path
         self.model_config = get_model_config(model_path)
+        self.enable_thinking = self.model_config.pop("enable_thinking", False)
 
         if self.model_config:
             logger.info(f"Loaded model config for {model_path}: {self.model_config}")
@@ -106,7 +108,7 @@ class VLLMClient:
             parsed_messages,
             tokenize=False,
             add_generation_prompt=True,
-            enable_thinking=False,
+            enable_thinking=self.enable_thinking,
         )
 
         multi_modal_data = None
@@ -135,7 +137,16 @@ class VLLMClient:
             sampling_params,
             use_tqdm=False,
         )
-        return outputs[0].outputs[0].text
+        text = outputs[0].outputs[0].text
+        return self._strip_thinking(text) if self.enable_thinking else text
+
+    def _strip_thinking(self, text: str) -> str:
+        """Strip thinking tags from model output (Gemma 4 / Qwen format)."""
+        # Gemma 4: <|channel>thought\n...<channel|>
+        text = re.sub(r'<\|channel\>thought\n.*?<channel\|>\s*', '', text, flags=re.DOTALL)
+        # Qwen: <think>...</think>
+        text = re.sub(r'<think>.*?</think>\s*', '', text, flags=re.DOTALL)
+        return text.strip()
 
     def generate_batch(
         self,
@@ -159,7 +170,10 @@ class VLLMClient:
             sampling_params,
             use_tqdm=verbose,
         )
-        return [output.outputs[0].text for output in outputs]
+        results = [output.outputs[0].text for output in outputs]
+        if self.enable_thinking:
+            results = [self._strip_thinking(r) for r in results]
+        return results
 
     async def close(self) -> None:
         """预留接口，当前 vLLM 无需显式关闭。"""

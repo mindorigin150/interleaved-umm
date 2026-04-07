@@ -23,7 +23,7 @@ MODEL_CONFIGS: Dict[str, Dict[str, Any]] = {
         "repetition_penalty": 1.0,
         "presence_penalty": 0.0,
         "frequency_penalty": 0.0,
-        "max_tokens": 2048,
+        "max_tokens": 8192,
     },
 
     # Qwen3-VL-32B-Instruct: Optimized for instruction following
@@ -34,7 +34,7 @@ MODEL_CONFIGS: Dict[str, Dict[str, Any]] = {
         "repetition_penalty": 1.0,
         "presence_penalty": 1.5,
         "frequency_penalty": 0.0,
-        "max_tokens": 2048,
+        "max_tokens": 8192,
     },
 
     # Qwen3.5-27B: Thinking mode (default) - hybrid thinking/instruct model
@@ -47,6 +47,12 @@ MODEL_CONFIGS: Dict[str, Dict[str, Any]] = {
         "presence_penalty": 1.5,
         "frequency_penalty": 0.0,
         "max_tokens": 32768,
+    },
+    "Gemma-4-31B-it": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64,
+        "max_tokens": 8192,
     },
 }
 
