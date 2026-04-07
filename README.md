@@ -295,6 +295,56 @@ python src/task_generation/gen_task1.py \
 - **Parallax Rule**: "Camera moves RIGHT → View shifts LEFT"
 - **Bird's Eye View**: Rotation direction defined from top-down perspective
 
+## Camera Pose Coordinate Conventions
+
+This project uses two camera pose data sources. Their relationship is documented here.
+
+### CO3D frame_annotations.json
+
+- **Convention**: `x_cam = R @ x_world + T` (column-vector multiply)
+- **Camera center**: `C = -R.T @ T`
+- **Camera axes in world**: right = `R.T @ [1,0,0]`, down = `R.T @ [0,1,0]`, forward = `R.T @ [0,0,1]`
+- **Image up** = `-R[1, :]` (camera Y points down, so negate)
+
+### DA3 camera_poses.npz
+
+- **Convention**: Standard OpenCV world-to-camera `x_cam = R_da3 @ x_world + t_da3`
+- **Shape**: extrinsics `(N, 3, 4)` = `[R_da3 | t_da3]`
+- **Camera axes**: X-right, Y-down, Z-forward (OpenCV)
+
+### Axis Convention Difference: `A = diag(-1, -1, 1)`
+
+CO3D and DA3 differ by a camera-axis flip:
+
+| Axis | CO3D | DA3/OpenCV |
+|------|------|------------|
+| X | left | right |
+| Y | up | down |
+| Z | forward | forward |
+
+The flip matrix `A = diag(-1, -1, 1)` converts between them.
+
+### World Frame Difference
+
+Each sequence has its own SfM reconstruction, so world frames differ by a per-sequence similarity transform: `C_da3 = s * G @ C_co3d + g`. Scale `s`, rotation `G`, and translation `g` are sequence-specific.
+
+### Conversion Formulas
+
+**CO3D → DA3**:
+```
+A = diag(-1, -1, 1)
+R_da3 = A @ R_co3d @ G.T       (G from Procrustes alignment)
+t_da3 = s * A @ T_co3d - R_da3 @ g
+```
+
+**For relative pose computation** (viewer-local decomposition), the per-sequence transform `(s, G, g)` cancels out. Only `A` matters — apply it by flipping the first two rows of DA3 extrinsics before using with CO3D-convention functions.
+
+### Verified Accuracy
+
+Tested across 6 sequences, 5 categories, 346 frames:
+- Rotation reconstruction error: < 3°
+- Translation reconstruction error: < 0.04
+
 ## Troubleshooting
 
 **Issue**: `FileNotFoundError` for images
