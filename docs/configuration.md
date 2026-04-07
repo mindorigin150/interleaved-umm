@@ -318,7 +318,7 @@ class VLLMClient:
 
 ### Generator Settings
 
-**In `src/cot_generation/generator.py`:**
+**In `src/cot_generation/interleaved_generator.py`:**
 
 ```python
 # Temperature and max tokens

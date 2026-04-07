@@ -1,10 +1,12 @@
 import asyncio
 import json
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import httpx
 import requests
+
+from .model_configs import get_model_config
 
 logger = logging.getLogger(__name__)
 
@@ -25,12 +27,20 @@ class AIAPIClient:
         base_url: str,
         api_type: str = "openai",
         concurrency_limit: int = 20,
+        model_name: Optional[str] = None,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url
         self.api_type = api_type
         self.semaphore = asyncio.Semaphore(concurrency_limit)
         self.client = httpx.AsyncClient(timeout=900)
+
+        # Load model-specific config if model_name provided
+        self.model_config = get_model_config(model_name) if model_name else {}
+        if self.model_config:
+            logger.info(f"Loaded model config for {model_name}: {self.model_config}")
+        elif model_name:
+            logger.info(f"No specific config found for {model_name}, using defaults")
 
     def get_headers(self) -> Dict[str, str]:
         return {
@@ -67,11 +77,20 @@ class AIAPIClient:
         """
         async with self.semaphore:
             headers = self.get_headers()
+
+            # Merge parameters: defaults < model_config
+            defaults = {
+                "temperature": 0.7,
+                "max_tokens": 65536,
+            }
+            params = defaults.copy()
+            params.update(self.model_config)
+
             body: Dict[str, Any] = {
                 "model": model,
                 "messages": messages,
-                "temperature": kwargs.get("temperature", 0.7),
-                "max_tokens": kwargs.get("max_tokens", 65536),
+                "temperature": params["temperature"],
+                "max_tokens": params["max_tokens"],
             }
 
             try:

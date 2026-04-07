@@ -10,10 +10,23 @@ from tqdm import tqdm
 # ===================== 配置区域 (请在此处修改) =====================
 
 # 1. JSONL 文件的根目录
-QUESTION_ROOT = 'data/questions/task4_qa_v4'
+QUESTION_ROOT = 'data/questions/task1_qa_v5'
+QUESTION_ROOTS = [
+    'data/questions/task1_metadata_2step_v5',
+    'data/questions/task1_metadata_3step_v5',
+    'data/questions/task1_metadata_4step_v5',
+    'data/questions/task1_qa_v5',
+    'data/questions/task3_metadata_5step_v5',
+    'data/questions/task3_metadata_9step_v5',
+    'data/questions/task3_qa_v5',
+    'data/questions/task4_metadata_2step_v5',
+    'data/questions/task4_metadata_3step_v5',
+    'data/questions/task4_metadata_4step_v5',
+    'data/questions/task4_qa_v5',
+]
 
 # 2. JSONL 数据中写的图片路径前缀 (目标前缀)
-TARGET_PREFIX = 'data/raw_images_v4'
+TARGET_PREFIX = 'data/raw_images_v5'
 
 # 3. 图片实际存在的源目录 (源前缀)
 SOURCE_ROOT = '/run/determined/NAS1/public/lixinyuan/interleaved-co3d/data/original'
@@ -247,9 +260,10 @@ def copy_images_multithread(unique_paths, image_ref_map, source_root, target_pre
 
 
 if __name__ == "__main__":
-    paths, ref_map = collect_image_paths_and_refs(QUESTION_ROOT)
-    
-    if not paths:
-        print("[*] 没有找到需要复制的图片，或者目录为空，程序退出。")
-    else:
-        copy_images_multithread(paths, ref_map, SOURCE_ROOT, TARGET_PREFIX, MAX_WORKERS, ERROR_LOG_FILE)
+    for question_root in QUESTION_ROOTS:
+        paths, ref_map = collect_image_paths_and_refs(question_root)
+        
+        if not paths:
+            print("[*] 没有找到需要复制的图片，或者目录为空，程序退出。")
+        else:
+            copy_images_multithread(paths, ref_map, SOURCE_ROOT, TARGET_PREFIX, MAX_WORKERS, ERROR_LOG_FILE)
