@@ -5,7 +5,7 @@ Depth Anything V3 (Nested) 多视角推理：生成 Metric 深度图 + 恢复相
 使用 DA3NESTED-GIANT-LARGE-1.1 模型生成 metric depth（米）和相机位姿。
 
 输出：
-  - depth/<frame>.npz  每帧深度图 (key='depth', shape=(H,W), float32, 米)
+  - depth/<frame>.png  每帧深度图 (uint16 PNG, 值 = depth_meters * 1000, 即毫米)
   - camera_poses.npz   整个 sequence 的位姿 (extrinsics, intrinsics, filenames)
 
 用法：
@@ -17,6 +17,7 @@ Depth Anything V3 (Nested) 多视角推理：生成 Metric 深度图 + 恢复相
 
 import argparse
 import os
+import shutil
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +29,8 @@ import torch
 import torch.multiprocessing as mp
 from PIL import Image
 from tqdm import tqdm
+
+DEPTH_SCALE = 1000  # depth_mm = depth_meters * 1000, 精度 1mm
 
 
 def parse_args():
@@ -59,15 +62,10 @@ def parse_args():
         help="使用 GPU 数量 (default: CUDA_VISIBLE_DEVICES 中的全部 GPU)",
     )
     parser.add_argument(
-        "--skip_existing",
+        "--force",
         action="store_true",
-        default=True,
-        help="跳过已处理的 sequence (default: True)",
-    )
-    parser.add_argument(
-        "--no_skip_existing",
-        action="store_true",
-        help="不跳过已处理的 sequence（强制重新处理）",
+        default=False,
+        help="强制重新处理所有 sequence（删除已有 depth/ 和 camera_poses.npz 后重跑）",
     )
     parser.add_argument(
         "--skip_poses",
@@ -83,7 +81,7 @@ def is_sequence_done(seq_path, skip_poses=False):
 
     判断条件：
       1. depth/ 目录存在
-      2. depth/ 下 .npz 文件数 == images/ 下 .jpg 文件数
+      2. depth/ 下 .png 文件数 == images/ 下 .jpg 文件数
       3. 如果不跳过位姿，camera_poses.npz 必须存在
     """
     images_dir = os.path.join(seq_path, "images")
@@ -93,7 +91,7 @@ def is_sequence_done(seq_path, skip_poses=False):
         return False
 
     image_files = glob(os.path.join(images_dir, "*.jpg"))
-    depth_files = glob(os.path.join(depth_dir, "*.npz"))
+    depth_files = glob(os.path.join(depth_dir, "*.png"))
 
     if len(depth_files) != len(image_files) or len(image_files) == 0:
         return False
@@ -106,10 +104,14 @@ def is_sequence_done(seq_path, skip_poses=False):
     return True
 
 
-def collect_sequences(data_root, skip_existing, skip_poses):
-    """收集所有待处理的 sequence 路径。"""
+def collect_sequences(data_root, force, skip_poses):
+    """收集所有待处理的 sequence 路径。
+
+    如果 force=True，删除已有的 depth/ 和 camera_poses.npz 后重新处理。
+    """
     sequences = []
     skipped = 0
+    cleaned = 0
 
     categories = sorted(
         d
@@ -132,13 +134,24 @@ def collect_sequences(data_root, skip_existing, skip_poses):
             if not os.path.isdir(images_dir):
                 continue
 
-            if skip_existing and is_sequence_done(seq_path, skip_poses):
-                skipped += 1
-                continue
+            if force:
+                # 删除已有输出
+                depth_dir = os.path.join(seq_path, "depth")
+                poses_file = os.path.join(seq_path, "camera_poses.npz")
+                if os.path.isdir(depth_dir) or os.path.isfile(poses_file):
+                    cleaned += 1
+                if os.path.isdir(depth_dir):
+                    shutil.rmtree(depth_dir)
+                if os.path.isfile(poses_file):
+                    os.remove(poses_file)
+            else:
+                if is_sequence_done(seq_path, skip_poses):
+                    skipped += 1
+                    continue
 
             sequences.append(seq_path)
 
-    return sequences, skipped
+    return sequences, skipped, cleaned
 
 
 def split_into_chunks(lst, n):
@@ -150,12 +163,15 @@ def split_into_chunks(lst, n):
 
 
 def save_results(prediction, image_files, seq_path, skip_poses):
-    """保存推理结果（深度图 + 位姿）到磁盘。在后台线程中运行。"""
+    """保存推理结果（深度图 + 位姿）到磁盘。在后台线程中运行。
+
+    深度图保存为 uint16 PNG，值 = depth_meters * 1000（毫米），
+    最大可表示 65.535 米。
+    """
     # --- 保存深度图 ---
     depth_dir = os.path.join(seq_path, "depth")
     os.makedirs(depth_dir, exist_ok=True)
 
-    # 批量读取原图尺寸并 resize + 保存
     for i, img_file in enumerate(image_files):
         depth_map = prediction.depth[i]  # (H_proc, W_proc) at process_res
 
@@ -169,11 +185,11 @@ def save_results(prediction, image_files, seq_path, skip_poses):
             interpolation=cv2.INTER_LINEAR,
         )
 
+        # float32 米 -> uint16 毫米
+        depth_mm = np.clip(depth_resized * DEPTH_SCALE, 0, 65535).astype(np.uint16)
+
         stem = os.path.splitext(os.path.basename(img_file))[0]
-        np.savez(
-            os.path.join(depth_dir, f"{stem}.npz"),
-            depth=depth_resized.astype(np.float32),
-        )
+        cv2.imwrite(os.path.join(depth_dir, f"{stem}.png"), depth_mm)
 
     # --- 保存相机位姿 ---
     if not skip_poses and prediction.extrinsics is not None:
@@ -205,7 +221,7 @@ def process_sequence(model, seq_path, process_res, skip_poses):
         skip_poses: 是否跳过位姿保存
 
     Returns:
-        (prediction, image_files, seq_path) 供异步保存使用
+        (prediction, image_files) 供异步保存使用
     """
     images_dir = os.path.join(seq_path, "images")
     image_files = sorted(glob(os.path.join(images_dir, "*.jpg")))
@@ -227,7 +243,7 @@ def process_sequence(model, seq_path, process_res, skip_poses):
 def worker(rank, gpu_id, sequence_list, model_path, process_res, skip_poses):
     """单个 GPU worker 进程。
 
-    使用 ThreadPoolExecutor 将磁盘 I/O（保存 NPZ）放到后台线程，
+    使用 ThreadPoolExecutor 将磁盘 I/O（保存 PNG）放到后台线程，
     使 GPU 推理和磁盘写入流水线化，避免 GPU 空等。
     """
     # 设置 GPU
@@ -294,9 +310,6 @@ def worker(rank, gpu_id, sequence_list, model_path, process_res, skip_poses):
 def main():
     args = parse_args()
 
-    if args.no_skip_existing:
-        args.skip_existing = False
-
     # 从 CUDA_VISIBLE_DEVICES 读取可用 GPU
     cuda_visible = os.environ.get("CUDA_VISIBLE_DEVICES", "")
     if cuda_visible:
@@ -316,15 +329,17 @@ def main():
     print(f"Model path:    {args.model_path}")
     print(f"Process res:   {args.process_res}")
     print(f"GPUs:          {gpu_ids} ({num_gpus} total)")
-    print(f"Skip existing: {args.skip_existing}")
+    print(f"Force rerun:   {args.force}")
     print(f"Skip poses:    {args.skip_poses}")
     print()
 
     # 收集待处理 sequences
     print("Collecting sequences...")
-    sequences, skipped = collect_sequences(
-        args.data_root, args.skip_existing, args.skip_poses
+    sequences, skipped, cleaned = collect_sequences(
+        args.data_root, args.force, args.skip_poses
     )
+    if args.force and cleaned > 0:
+        print(f"Cleaned {cleaned} existing sequences (deleted depth/ and camera_poses.npz).")
     print(
         f"Found {len(sequences)} sequences to process, {skipped} already done."
     )
