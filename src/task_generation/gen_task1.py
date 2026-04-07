@@ -194,7 +194,11 @@ class Task1Generator:
         # --- 3. 构建 Oracle Chain ---
         chain = []
         prev_target_angle = angles[0]
-        
+
+        # 预计算 PCA 几何信息，用于自然语言位姿描述
+        from .pose_nlp import pose_to_natural_text
+        mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
+
         # 如果 config["qa"] 为 True ，直接跳过 cot 构建
         if not config.get("qa", False):
             for i in range(1 ,len(frame_indices)):
@@ -208,7 +212,16 @@ class Task1Generator:
                 target_angle = angles[i]
                 # delta_angle: 当前 frame 相对于上一帧的 angle
                 delta_angle = target_angle - prev_target_angle
-                
+
+                # 自然语言位姿描述：上一帧 → 当前帧的相对运动
+                ref_info = seq_data_dict[frame_indices[i - 1]]
+                tgt_info = seq_data_dict[frame_indices[i]]
+                camera_pose_description = pose_to_natural_text(
+                    ref_info['R'], ref_info['T'],
+                    tgt_info['R'], tgt_info['T'],
+                    mean_center, basis,
+                )
+
                 chain_item = {
                     "step_index": i,
                     "action": {
@@ -217,7 +230,9 @@ class Task1Generator:
                         "degrees": abs(delta_angle),
                         "direction": direction_str,
                         # 当前帧相对于起始帧的总共角度差
-                        "total_angle_so_far": abs(prev_target_angle)
+                        "total_angle_so_far": abs(prev_target_angle),
+                        # 自然语言位姿描述
+                        "camera_pose_description": camera_pose_description,
                     },
                     "result_image_key": image_key,
                     "is_final_step": (i == len(frame_indices) - 1)

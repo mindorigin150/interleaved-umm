@@ -27,6 +27,7 @@ class CameraViewPredictionHandler(BaseTaskHandler):
             "current_angle_so_far": round(current_angle, 2),
             "step_degrees": round(step['action'].get('degrees', 0), 2),
             "step_direction": step['action'].get('direction', ''),
+            "camera_pose_description": step['action'].get('camera_pose_description', ''),
             "final_img_abs_path": chain[-1]['result_image_key']
         }
 
@@ -54,6 +55,7 @@ class CameraViewOrderingHandler(BaseTaskHandler):
             "current_angle_so_far": round(current_angle, 2),
             "step_degrees": round(step['action'].get('degrees', 0), 2),
             "step_direction": step['action'].get('direction', ''),
+            "camera_pose_description": step['action'].get('camera_pose_description', ''),
             "target_view": target_view,
         }
 
@@ -99,9 +101,10 @@ class KeyPointsMatchingHandler(BaseHandler):
             "current_angle_so_far": round(current_angle, 2),
             "step_degrees": round(step['action'].get('degrees', 0), 2),
             "step_direction": step['action'].get('direction', ''),
+            "camera_pose_description": step['action'].get('camera_pose_description', ''),
             "target_view": target_view,
         }
-        
+
         return params
 
     def get_final_params(self, entry):

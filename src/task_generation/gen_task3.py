@@ -28,9 +28,10 @@ import numpy as np
 # 导入公共工具库
 from .utils import (
     CO3DDataLoader,
-    format_angle_direction, 
-    format_image_path, 
+    format_angle_direction,
+    format_image_path,
     save_jsonl_splits,
+    get_sequence_geometry_pca,
 )
 from .frame_utils import (
     select_frames_by_geometry,
@@ -159,6 +160,11 @@ class Task3Generator:
         chain = []
         prev_angle = angles[0]
 
+        # 预计算 PCA 几何信息，用于自然语言位姿描述
+        from .pose_nlp import pose_to_natural_text
+        seq_data_dict = self.loader.seq_data[seq_name]
+        mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
+
         # 如果 qa 的话直接跳过 cot 构建
         if not config.get("qa", False):
             for step in range(1, len(frame_indices)):
@@ -166,12 +172,12 @@ class Task3Generator:
                 # delta_angle 是当前 step 与上一步之间的 frame angle 的差
                 current_angle = angles[step]
                 delta_angle = current_angle - prev_angle
-                
+
                 # reasoning image key
                 image_key = None
                 is_key_frame = None
                 display_label = None
-                
+
                 # 在这里，step == 2 4 6 8 对应 key frame
                 # 模型需要在推理到这些 step 的时候发现他们对应的是问题中的
                 if step in key_frame_steps:
@@ -184,7 +190,14 @@ class Task3Generator:
                     images_dict[image_key] = format_image_path(
                         frame_infos[step]["path"], self.loader.root_path, self.image_prefix
                     )
-                    
+
+                # 自然语言位姿描述：上一帧 → 当前帧
+                camera_pose_description = pose_to_natural_text(
+                    frame_infos[step - 1]['R'], frame_infos[step - 1]['T'],
+                    frame_infos[step]['R'], frame_infos[step]['T'],
+                    mean_center, basis,
+                )
+
                 chain_item = {
                     "step_index": step,
                     "action": {
@@ -192,6 +205,7 @@ class Task3Generator:
                         "degrees": abs(delta_angle),
                         "direction": direction_str,
                         "total_angle_so_far": abs(prev_angle),
+                        "camera_pose_description": camera_pose_description,
                     },
                     "result_image_key": image_key,
                     "is_key_frame": is_key_frame,

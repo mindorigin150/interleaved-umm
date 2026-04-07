@@ -2,10 +2,20 @@ import json
 import os
 import math
 import numpy as np
-import torch
-from pytorch3d.transforms import so3_exp_map
 from pathlib import Path
 from PIL import Image
+
+
+def _lazy_torch():
+    """Lazy import for torch (not needed for pure geometry operations)."""
+    import torch
+    return torch
+
+
+def _so3_exp_map(log_rot):
+    """Lazy wrapper for pytorch3d.transforms.so3_exp_map."""
+    from pytorch3d.transforms import so3_exp_map
+    return so3_exp_map(log_rot)
 
 def get_camera_center(R, T):
     """计算相机中心: C = -R^T * T"""
@@ -55,12 +65,13 @@ def align_scene_to_standard_up(seq_data, to_vec=(0.0, 1.0, 0.0),
     mean_center = np.mean(centers, axis=0)
     
     # 2. 计算对齐旋转（从CO3D地面法向量到标准Y轴）
+    torch = _lazy_torch()
     to_vec_tensor = torch.FloatTensor(to_vec)
     from_vec_tensor = torch.FloatTensor(from_vec)
-    
+
     # 旋转轴角表示
     rot_axis_angle = torch.cross(to_vec_tensor, from_vec_tensor)
-    R_align = so3_exp_map(rot_axis_angle[None])[0].numpy()
+    R_align = _so3_exp_map(rot_axis_angle[None])[0].numpy()
     
     # 3. 应用对齐变换到所有相机
     aligned_seq_data = {}

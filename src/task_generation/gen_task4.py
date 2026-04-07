@@ -49,6 +49,7 @@ from .utils import (
     load_frames_from_directory,
     save_jsonl_splits,
     format_image_path,
+    get_sequence_geometry_pca,
 )
 from .frame_utils import (
     select_frames_by_geometry,
@@ -170,6 +171,11 @@ class Task4Generator:
         chain = []
         prev_target_angle = angles[0]
 
+        # 预计算 PCA 几何信息，用于自然语言位姿描述
+        from .pose_nlp import pose_to_natural_text
+        seq_data_dict = self.loader.seq_data[seq_name]
+        mean_center, basis, _ = get_sequence_geometry_pca(seq_data_dict)
+
         # 如果 qa 的话直接跳过 cot 构建
         if not config.get("qa", False):
             # 方便根据角度查找最近帧
@@ -180,7 +186,16 @@ class Task4Generator:
                 delta_angle = abs(target_angle - prev_target_angle)
                 # q_coord: query 的点在当前 frame 的坐标
                 q_coord = tracks[0, frame_indices[i] - 1, query_track_id].tolist()
-                
+
+                # 自然语言位姿描述：上一帧 → 当前帧
+                ref_info = seq_data_dict[frame_indices[i - 1]]
+                tgt_info = seq_data_dict[frame_indices[i]]
+                camera_pose_description = pose_to_natural_text(
+                    ref_info['R'], ref_info['T'],
+                    tgt_info['R'], tgt_info['T'],
+                    mean_center, basis,
+                )
+
                 chain_item = {
                     "step_index": i,
                     "action": {
@@ -190,12 +205,14 @@ class Task4Generator:
                         "direction": direction_str,
                         # 当前帧相对于初始帧的总共角度差
                         "total_angle_so_far": abs(prev_target_angle),
+                        # 自然语言位姿描述
+                        "camera_pose_description": camera_pose_description,
                     },
                     "query_point_coord": {"x": q_coord[0], "y": q_coord[1]},
                     "result_image_key": f"reasoning_image_{i}",
                 }
                 chain.append(chain_item)
-                
+
                 prev_target_angle = target_angle
 
         # ---- 5. 构造四个选项 ----
