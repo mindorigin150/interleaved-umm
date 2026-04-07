@@ -1,0 +1,4 @@
+python scripts/redraw_task4_images.py --jsonl_dir data/questions/task4_metadata_2step_v5/ --data_root data/original --image_root /data2/interleaved-umm --radius 16 --font_size 50 --color 255,0,0
+python scripts/redraw_task4_images.py --jsonl_dir data/questions/task4_metadata_3step_v5/ --data_root data/original --image_root /data2/interleaved-umm --radius 16 --font_size 50 --color 255,0,0
+python scripts/redraw_task4_images.py --jsonl_dir data/questions/task4_metadata_4step_v5/ --data_root data/original --image_root /data2/interleaved-umm --radius 16 --font_size 50 --color 255,0,0
+python scripts/redraw_task4_images.py --jsonl_dir data/questions/task4_qa_v5/ --data_root data/original --image_root /data2/interleaved-umm --radius 16 --font_size 50 --color 255,0,0
