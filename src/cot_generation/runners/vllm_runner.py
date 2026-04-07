@@ -9,7 +9,7 @@ from src.cot_generation.text_only_generator import TextOnlyCoTGenerator
 from src.utils.io_utils import merge_shards
 
 
-def create_generator(generator_type, client, image_root, model_name, prompt_file="analytical"):
+def create_generator(generator_type, client, image_root, model_name, prompt_file="analytical", tar_reader=None):
     """
     Factory function to create the appropriate generator.
 
@@ -19,14 +19,15 @@ def create_generator(generator_type, client, image_root, model_name, prompt_file
         image_root: Image root directory
         model_name: Model name
         prompt_file: Prompt config file path or shorthand name
+        tar_reader: Optional CO3DTarReader instance for tar-based image reading
 
     Returns:
         CoTGenerator or TextOnlyCoTGenerator
     """
     if generator_type == "text_only":
-        return TextOnlyCoTGenerator(client, image_root, model_name)
+        return TextOnlyCoTGenerator(client, image_root, model_name, tar_reader=tar_reader)
     else:
-        return CoTGenerator(client, image_root, model_name, prompt_file)
+        return CoTGenerator(client, image_root, model_name, prompt_file, tar_reader=tar_reader)
 
 def _run_batch_generation(generator, entries, output_file, batch_size, verbose=False):
     """
@@ -73,12 +74,19 @@ def _worker_process(worker_id, entries, shard_path, args, cuda_visible_devices):
     )
 
     generator_type = getattr(args, 'generator_type', 'interleaved')
+    # 多进程下需要重新创建 tar_reader（不能跨进程共享文件句柄）
+    tar_dir = getattr(args, 'tar_dir', None)
+    tar_reader = None
+    if tar_dir:
+        from src.utils.co3d_tar_reader import CO3DTarReader
+        tar_reader = CO3DTarReader(tar_dir)
     generator = create_generator(
         generator_type=generator_type,
         client=client,
         image_root=args.image_root,
         model_name=args.model,
         prompt_file=getattr(args, 'prompt_file', 'analytical'),
+        tar_reader=tar_reader,
     )
 
     os.makedirs(os.path.dirname(shard_path), exist_ok=True)
@@ -93,12 +101,14 @@ def run_vllm(args, to_process):
         client = VLLMClient(args.model, args.tp_size, args.gpu_mem)
 
         generator_type = getattr(args, 'generator_type', 'interleaved')
+        tar_reader = getattr(args, '_tar_reader', None)
         generator = create_generator(
             generator_type=generator_type,
             client=client,
             image_root=args.image_root,
             model_name=args.model,
             prompt_file=getattr(args, 'prompt_file', 'analytical'),
+            tar_reader=tar_reader,
         )
 
         _run_batch_generation(generator, to_process, args.output_file, args.batch_size, verbose=True)

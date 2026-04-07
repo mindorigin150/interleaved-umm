@@ -12,11 +12,12 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 class DataCleaningGenerator:
-    def __init__(self, client, image_root=None, model_name="qwen2-vl", sample_k=4):
+    def __init__(self, client, image_root=None, model_name="qwen2-vl", sample_k=4, tar_reader=None):
         self.client = client
         self.image_root = image_root # 即使不用也保留属性，防止报错
         self.model_name = model_name
         self.sample_k = sample_k
+        self.tar_reader = tar_reader
 
         self.system_prompt = (
             "You are a strict Data Quality Assurance Auditor. "
@@ -28,12 +29,12 @@ class DataCleaningGenerator:
         """
         从 sequence 文件夹中采样 K 张图片
         """
+        if self.tar_reader:
+            return self._load_and_sample_images_tar(sequence_abs_path)
+
         # 关键修改：直接使用 sequence_abs_path 拼接 images
         full_img_dir = os.path.join(sequence_abs_path, "images")
-        
-        # 打印调试信息，第一次运行如果还报错可以看到路径对不对
-        # print(f"DEBUG: Searching images in {full_img_dir}") 
-        
+
         # 支持 jpg, png, jpeg (大小写不敏感)
         # 使用 glob 递归查找可能太慢，直接列出目录
         if not os.path.exists(full_img_dir):
@@ -42,12 +43,12 @@ class DataCleaningGenerator:
         # 获取所有图片文件
         valid_extensions = {'.jpg', '.jpeg', '.png', '.JPG', '.JPEG', '.PNG'}
         all_images = [
-            os.path.join(full_img_dir, f) 
-            for f in os.listdir(full_img_dir) 
+            os.path.join(full_img_dir, f)
+            for f in os.listdir(full_img_dir)
             if os.path.splitext(f)[1] in valid_extensions
         ]
         all_images.sort() # 排序保证顺序
-        
+
         if not all_images:
             return []
 
@@ -65,6 +66,46 @@ class DataCleaningGenerator:
                 pil_images.append(img)
             except Exception as e:
                 logger.warning(f"无法读取图片 {p}: {e}")
+
+        return pil_images
+
+    def _load_and_sample_images_tar(self, sequence_abs_path):
+        """从 tar 中采样 K 张图片（tar 模式）"""
+        # sequence_abs_path 是绝对路径，需要转换为 tar member 前缀
+        # 例如 /scratch/data/raw_images_v5/apple/12_104_640
+        # → tar member 前缀: apple/12_104_640/images
+        if self.image_root:
+            prefix = self.image_root.rstrip('/') + '/'
+            rel_seq = sequence_abs_path[len(prefix):] if sequence_abs_path.startswith(prefix) else sequence_abs_path
+        else:
+            rel_seq = sequence_abs_path
+        img_dir = rel_seq.rstrip('/') + '/images'
+
+        children = self.tar_reader.list_dir(img_dir)
+        valid_extensions = {'.jpg', '.jpeg', '.png'}
+        all_images = sorted(
+            f for f in children
+            if os.path.splitext(f)[1].lower() in valid_extensions
+        )
+
+        if not all_images:
+            return []
+
+        if len(all_images) <= self.sample_k:
+            selected = all_images
+        else:
+            indices = np.linspace(0, len(all_images) - 1, self.sample_k, dtype=int)
+            selected = [all_images[i] for i in indices]
+
+        pil_images = []
+        for fname in selected:
+            member_path = f"{img_dir}/{fname}"
+            try:
+                img = self.tar_reader.open_image(member_path)
+                if img:
+                    pil_images.append(img)
+            except Exception as e:
+                logger.warning(f"无法读取图片 {member_path}: {e}")
         
         return pil_images
 

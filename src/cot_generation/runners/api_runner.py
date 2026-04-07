@@ -6,7 +6,7 @@ from src.cot_generation.interleaved_generator import CoTGenerator
 from src.cot_generation.text_only_generator import TextOnlyCoTGenerator
 
 
-def create_generator(generator_type, client, image_root, model_name, prompt_file="analytical"):
+def create_generator(generator_type, client, image_root, model_name, prompt_file="analytical", tar_reader=None):
     """
     Factory function to create the appropriate generator.
 
@@ -16,14 +16,15 @@ def create_generator(generator_type, client, image_root, model_name, prompt_file
         image_root: Image root directory
         model_name: Model name
         prompt_file: Prompt config file path or shorthand name
+        tar_reader: Optional CO3DTarReader instance for tar-based image reading
 
     Returns:
         CoTGenerator or TextOnlyCoTGenerator
     """
     if generator_type == "text_only":
-        return TextOnlyCoTGenerator(client, image_root, model_name)
+        return TextOnlyCoTGenerator(client, image_root, model_name, tar_reader=tar_reader)
     else:
-        return CoTGenerator(client, image_root, model_name, prompt_file)
+        return CoTGenerator(client, image_root, model_name, prompt_file, tar_reader=tar_reader)
 
 
 async def _process_api_async(generator, to_process, output_file, concurrency):
@@ -61,12 +62,14 @@ def run_api(args, to_process):
     )
 
     generator_type = getattr(args, 'generator_type', 'interleaved')
+    tar_reader = getattr(args, '_tar_reader', None)
     generator = create_generator(
         generator_type=generator_type,
         client=client,
         image_root=args.image_root,
         model_name=args.model,
         prompt_file=getattr(args, 'prompt_file', 'analytical'),
+        tar_reader=tar_reader,
     )
 
     try:

@@ -41,7 +41,19 @@ def main():
                         help="Generator type: 'interleaved' for multi-turn text-image CoT, "
                              "'text_only' for single-turn pure text CoT with oracle info.")
 
+    # Tar mode
+    parser.add_argument("--tar_dir", type=str, default=None,
+                        help="Directory containing per-category .tar files. "
+                             "When provided, images are read from tars instead of filesystem.")
+
     args = parser.parse_args()
+
+    # 构造 tar_reader 并挂在 args 上，供 runner 使用
+    if args.tar_dir:
+        from src.utils.co3d_tar_reader import CO3DTarReader
+        args._tar_reader = CO3DTarReader.get_shared(args.tar_dir)
+    else:
+        args._tar_reader = None
 
     # 1. 准备数据 (通用逻辑)
     os.makedirs(os.path.dirname(args.output_file), exist_ok=True)

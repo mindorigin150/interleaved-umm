@@ -57,7 +57,9 @@ def main():
     parser.add_argument("--output_file", type=str, default="cleaning_report.jsonl")
     parser.add_argument("--model", type=str, required=True, help="Local model path")
     parser.add_argument("--tp_size", type=int, default=1)
-    
+    parser.add_argument("--tar_dir", type=str, default=None,
+                        help="Directory containing per-category .tar files for tar-based image reading.")
+
     args = parser.parse_args()
 
     # 1. 扫描数据
@@ -75,13 +77,17 @@ def main():
     )
 
     # 3. 初始化 Generator
-    # image_root 参数在这里其实已经没用了，因为我们改用了绝对路径，
-    # 但为了保持接口兼容或日志打印，可以传个空字符串或 None
+    tar_reader = None
+    if args.tar_dir:
+        from src.utils.co3d_tar_reader import CO3DTarReader
+        tar_reader = CO3DTarReader.get_shared(args.tar_dir)
+
     generator = DataCleaningGenerator(
         client=client,
-        image_root=None, # 修改：不再依赖 image_root 拼接
+        image_root=args.data_root,
         model_name=args.model,
-        sample_k=4
+        sample_k=4,
+        tar_reader=tar_reader,
     )
 
     # 4. 运行清洗

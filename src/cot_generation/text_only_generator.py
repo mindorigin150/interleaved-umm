@@ -41,19 +41,21 @@ class TextOnlyCoTGenerator:
     - Produces pure text reasoning output with oracle information
     """
 
-    def __init__(self, client, image_root, model_name="gpt-4o", variant=None):
+    def __init__(self, client, image_root, model_name="gpt-4o", variant=None, tar_reader=None):
         """
         Args:
             client: LLM client (API or vLLM)
             image_root: 图片根目录
             model_name: 模型名
             variant: Reserved for future use (text-only prompt variants)
+            tar_reader: 可选，CO3DTarReader 实例。提供时从 tar 读取图片。
         """
         self.client = client
         self.image_root = image_root
         self.model_name = model_name
         self.is_vllm = "VLLMClient" in client.__class__.__name__
         self.variant = variant
+        self.tar_reader = tar_reader
 
         # 注册 handler（复用现有 handler 提取参数）
         self.handlers = {
@@ -74,13 +76,24 @@ class TextOnlyCoTGenerator:
 
     def _load_messages_images(self, messages):
         """JIT加载：将包含路径字符串的 messages 转换为包含 PIL 对象的 messages"""
+        # 构造 tar 读取闭包
+        if self.tar_reader:
+            prefix = self.image_root.rstrip('/') + '/'
+            read_fn = lambda p: self.tar_reader.read_bytes(p[len(prefix):])
+            open_fn = lambda p: self.tar_reader.open_image(p[len(prefix):])
+        else:
+            read_fn = None
+            open_fn = None
+
         loaded_messages = []
         for msg in messages:
             role = msg["role"]
             content = msg["content"]
             if isinstance(content, str) and "<image_start>" in content:
-                parser = parse_multimodal_text_for_vllm if self.is_vllm else parse_multimodal_text
-                loaded_content = parser(content)
+                if self.is_vllm:
+                    loaded_content = parse_multimodal_text_for_vllm(content, open_image_fn=open_fn)
+                else:
+                    loaded_content = parse_multimodal_text(content, read_fn=read_fn)
                 loaded_messages.append({"role": role, "content": loaded_content})
             else:
                 loaded_messages.append(msg)
